@@ -2,8 +2,10 @@
 import type { GetStaticPaths } from 'astro';
 import { render } from 'astro:content';
 import PostList from '../../components/PostList.astro';
+import PostOutline from '../../components/PostOutline.astro';
 import PostSummary from '../../components/PostSummary.astro';
 import Layout from '../../layouts/Layout.astro';
+import { buildPostOutline } from '../../lib/post-outline';
 import { getPublishedPosts, getRelatedPosts } from '../../lib/posts';
 
 export const getStaticPaths = (async () => {
@@ -15,7 +17,8 @@ export const getStaticPaths = (async () => {
 }) satisfies GetStaticPaths;
 
 const { post, relatedPosts } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+const outline = buildPostOutline(headings);
 ---
 
 <Layout
@@ -27,6 +30,12 @@ const { Content } = await render(post);
     <header>
       <PostSummary data={post.data} indexTitle />
     </header>
+    {outline.length > 0 && (
+      <nav class="post-outline" aria-label="목차">
+        <strong>목차</strong>
+        <PostOutline items={outline} />
+      </nav>
+    )}
     <div class="prose" data-pagefind-body><Content /></div>
   </article>
   {relatedPosts.length > 0 && (

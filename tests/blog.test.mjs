@@ -6,6 +6,8 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { preview } from 'astro';
 import astro from 'astro/package.json' with { type: 'json' };
+import { parse } from 'ultrahtml';
+import { querySelector, querySelectorAll } from 'ultrahtml/selector';
 import { site } from '../src/site.ts';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
@@ -90,7 +92,7 @@ description: 연구 활동 소개
   const single = await html('index.html');
   assert.match(single, /href="\/posts\/revised\/"/);
   assert.doesNotMatch(single, /aria-label="글 목록 페이지"|아직 공개한 글이 없습니다/);
-  assert.doesNotMatch(await html('posts/revised/index.html'), /관련 글|비공개 글/);
+  assert.doesNotMatch(await html('posts/revised/index.html'), /목차|관련 글|비공개 글/);
 
   await writeFile(path.join(posts, 'old.md'),
     '---\ntitle: 이전 글 Almanac\ndate: 2026-01-01\n---\nStream backpressure.\n');
@@ -109,6 +111,22 @@ author: " 김하늘 "
 **본문 확인**
 
 고드름 관찰 일지입니다.
+
+### 준비와 **설치**
+
+##### 세부 \`설정\`
+
+###### 확인
+
+#### 세부 [설정](/about/)
+
+## main
+
+## 🧭
+
+~~~md
+## 코드 블록 안 제목
+~~~
 `);
   rebuild();
 
@@ -138,6 +156,40 @@ author: " 김하늘 "
   assert.match(article, /<h1\b[^>]*>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
 
+  await t.test('nests the contents and links each entry and permalink to the same heading', () => {
+    const page = parse(article);
+    const contents = querySelector(page, 'nav[aria-label="목차"]');
+    assert.ok(contents, 'a post with headings must show a table of contents');
+    const links = querySelectorAll(contents, 'a');
+    const text = (node) => node.children?.map(text).join('') ?? node.value;
+    const outline = links.map((link) => {
+      let level = 0;
+      for (let node = link.parent; node !== contents; node = node.parent) {
+        if (node.name === 'li') level++;
+      }
+      return [level, text(link).trim()];
+    });
+    assert.deepEqual(outline, [
+      [1, '준비와 설치'], [2, '세부 설정'], [3, '확인'], [2, '세부 설정'], [1, 'main'], [1, '🧭'],
+    ]);
+
+    const targets = querySelectorAll(page, '[id]');
+    const body = querySelector(page, '.prose');
+    const headings = querySelectorAll(body, '[id]').filter((node) => /^h[1-6]$/.test(node.name));
+    assert.equal(headings.length, links.length);
+    assert.deepEqual(headings.slice(0, 4).map(({ attributes }) => attributes.id),
+      ['준비와-설치', '세부-설정', '확인', '세부-설정-1']);
+    for (const [i, { attributes: { href } }] of links.entries()) {
+      const id = headings[i].attributes.id;
+      assert.ok(id);
+      assert.equal(decodeURIComponent(href), `#${id}`);
+      assert.equal(targets.filter((node) => node.attributes.id === id).length, 1, id);
+      const headingLinks = querySelectorAll(headings[i], 'a[href]');
+      assert.ok(headingLinks.some((link) => decodeURIComponent(link.attributes.href) === `#${id}`), id);
+    }
+    assert.match(article, /<a href="\/about\/"[^>]*>설정<\/a>/);
+  });
+
   await t.test('opens the standalone Markdown profile from the main menu', async () => {
     for (const page of [home, article]) {
       assert.match(page, /href="\/about\/"[^>]*>작성자 소개<\/a>/);
@@ -148,6 +200,7 @@ author: " 김하늘 "
     assert.match(about, /<h1\b[^>]*>작성자 노트<\/h1>/);
     assert.match(about, /<strong>테스트 작성자<\/strong>/);
     assert.match(about, /<li>연륜연대학<\/li>/);
+    assert.doesNotMatch(about, /목차|href="#연구-분야"/);
     assert.match(about, /href="https:\/\/social\.example\.test\/researcher"[^>]*>연구자 프로필<\/a>/);
   });
 
@@ -195,6 +248,7 @@ author: " 김하늘 "
       ['backpressure', [['/posts/old/', '이전 글 Almanac']]],
       ['초안입니다', []],
       ['아카이브', []],
+      ['목차', []],
       ['연륜연대학', []],
       ['요약', []],
     ]) {

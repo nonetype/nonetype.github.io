@@ -14,11 +14,13 @@
     "test": "node --test tests/blog.test.mjs"
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "^0.4.10",
     "astro": "^7.4.14"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "pagefind": "^1.6.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "ultrahtml": "^1.7.0"
   }
 }

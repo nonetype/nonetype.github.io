@@ -37,7 +37,23 @@ time { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-num
 .post-list p { margin: 0.35rem 0 0; }
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
 
+.post-outline {
+  display: block;
+  margin-block: 2rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--rule);
+}
+.post-outline ol { margin-block: 0; padding-inline-start: 1.5rem; }
+
 .prose { margin-block: 2rem; }
+.heading-permalink {
+  display: inline-block;
+  min-inline-size: 1.5rem;
+  margin-inline-start: 0.25em;
+  text-align: center;
+  font-size: 0.85em;
+}
+.heading-permalink::before { content: '#'; }
 .prose img { max-width: 100%; height: auto; }
 .prose pre, .prose table { overflow-x: auto; }
 .prose pre { padding: 1rem; border-radius: 0.35rem; }
