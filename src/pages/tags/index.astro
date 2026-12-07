@@ -1,0 +1,19 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getPostsByTag } from '../../lib/posts';
+import { tagHref } from '../../lib/tag-url.js';
+import { site } from '../../site';
+
+const tags = [...await getPostsByTag()].sort(([a], [b]) => a.localeCompare(b, site.lang));
+---
+
+<Layout title="태그 목록">
+  <h1>태그 목록</h1>
+  {tags.length === 0 ? <p>아직 공개한 글에 태그가 없습니다.</p> : (
+    <ul>
+      {tags.map(([tag, posts]) => (
+        <li><a href={tagHref(tag)}>{tag}</a> · 글 {posts.length}개</li>
+      ))}
+    </ul>
+  )}
+</Layout>

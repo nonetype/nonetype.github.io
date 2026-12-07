@@ -58,6 +58,11 @@ author: "김하늘"
 위 글의 주소는 `/posts/my-note/`입니다. 하위 폴더도 주소에 포함됩니다.
 제목을 바꿔도 파일 경로를 유지하면 주소는 그대로입니다. 예시 글은 삭제해도 됩니다.
 
+머리글의 **태그 목록**(`/tags/`)에서 공개 글에 쓰인 태그와 태그별 글 수를 볼 수 있습니다.
+예를 들어 `/tags/Markdown/`에는 `Markdown` 태그를 단 공개 글이 최신순으로 나옵니다.
+태그별 목록도 `site.pageSize`에 맞춰 페이지를 나눕니다. `Astro`와 `astro`처럼
+대소문자만 다른 태그도 서로 다른 주소를 가지므로 태그 목록의 링크를 사용하세요.
+
 ## 설정과 테마 바꾸기
 
 [src/site.ts](src/site.ts)의 `site` 객체에서 사이트 설정을 바꾸세요.
@@ -81,7 +86,7 @@ author: "김하늘"
 -   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
     이전·다음 페이지 링크가 필요하면 [Pagination.astro](src/components/Pagination.astro)에
     `paginate()`가 만든 `page`를 넘기세요.
-    목록과 본문에 공통으로 표시하는 발행일, 제목, 요약은
+    목록과 본문에 공통으로 표시하는 발행일, 제목, 요약, 태그 링크는
     [PostSummary.astro](src/components/PostSummary.astro)에서 바꾸세요.
 -   주소별 페이지 구성과 Markdown 본문 렌더링은 [src/pages/](src/pages/)에 있습니다.
     글의 공개 조건이나 정렬 순서를 바꾸려면 [src/lib/posts.ts](src/lib/posts.ts)를 수정하세요.
@@ -99,7 +104,7 @@ npm run build
 npm run preview
 ```
 
-`npm test`는 임시 설정과 글로 메타데이터, 소셜 링크, 페이지 분할, 본문 렌더링, 초안 제외를 검사합니다.
+`npm test`는 임시 설정과 글로 메타데이터, 소셜 링크, 페이지 분할, 본문 렌더링, 태그 탐색, 초안 제외를 검사합니다.
 잘못된 frontmatter에서 빌드가 실패하는지도 확인합니다. 실제 글은 수정하지 않습니다. `npm run preview`는 배포할 `dist/`를 로컬에서 보여 줍니다.
 
 ## GitHub Pages로 전환하기

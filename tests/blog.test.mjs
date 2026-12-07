@@ -39,13 +39,16 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     }
   `);
   await writeFile(path.join(posts, 'private.md'),
-    '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ndraft: true\n---\n초안입니다.\n');
+    '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ndraft: true\n---\n초안입니다.\n');
   rebuild();
   const empty = await html('index.html');
   assert.match(empty, /<main\b/);
   assert.match(empty, /아직 공개한 글이 없습니다\./);
   assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|비공개 글/);
   await assert.rejects(html('posts/private/index.html'), { code: 'ENOENT' });
+  const emptyTags = await html('tags/index.html');
+  assert.match(emptyTags, /태그가 없습니다/);
+  assert.doesNotMatch(emptyTags, /초안전용|Markdown/);
 
   await configureSite({
     name: '테스트 블로그',
@@ -60,7 +63,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     pageSize: 1,
   });
   await writeFile(path.join(posts, 'revised.md'),
-    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\n---\n');
+    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\n---\n');
   rebuild();
   const single = await html('index.html');
   assert.match(single, /href="\/posts\/revised\/"/);
@@ -106,6 +109,45 @@ author: " 김하늘 "
   const article = await html('posts/notes/recent/index.html');
   assert.match(article, /<h1>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
+
+  await t.test('links tags to paginated lists of matching published posts', async () => {
+    const index = await html('tags/index.html');
+    const revised = await html('posts/revised/index.html');
+    assert.match(home, /href="\/tags\/"/);
+    assert.doesNotMatch(index, /초안전용/);
+    await assert.rejects(html('tags/초안전용/index.html'), { code: 'ENOENT' });
+
+    assert.match(index, /Markdown<\/a>[^<]*\b2개/);
+    assert.match(index, /href="\/tags\/C\+\+\/"/);
+    const links = [...index.matchAll(/<a href="(\/tags\/[^"]+\/)"[^>]*>([^<]+)<\/a>/g)];
+    assert.deepEqual(links.map(([, , tag]) => tag),
+      ['..', '개발 / 노트', '개발 노트', 'astro', 'Astro', 'C++', 'Con', 'Markdown']);
+    const directories = links.map(([, href]) => decodeURIComponent(href).normalize('NFD').toLowerCase());
+    assert.equal(new Set(directories).size, links.length, 'tag directories must also differ without case');
+    assert.ok(!directories.includes('/tags/con/'), 'CON is a reserved directory name on Windows');
+    for (const [, href, tag] of links) {
+      const url = new URL(href, 'https://blog.example.test');
+      const pathname = decodeURIComponent(url.pathname);
+      assert.match(pathname, /^\/tags\/[^/]+\/$/);
+      assert.equal(url.search + url.hash, '');
+      const page = await html(`${pathname.slice(1)}index.html`);
+      assert.ok(page.match(/<h1>([^<]+)<\/h1>/)?.[1].includes(tag), href);
+      const onRecent = ['Astro', 'astro', 'Markdown'].includes(tag);
+      assert.deepEqual([...page.matchAll(/href="(\/posts\/[^"]+\/)"/g)].map(([, url]) => url),
+        [onRecent ? '/posts/notes/recent/' : '/posts/revised/']);
+      assert.ok((onRecent ? article : revised).includes(`href="${href}"`), href);
+    }
+
+    const first = await html('tags/Markdown/index.html');
+    const second = await html('tags/Markdown/2/index.html');
+    assert.match(first, /href="\/tags\/Markdown\/2\/" rel="next"/);
+    assert.match(second, /href="\/posts\/revised\/"/);
+    assert.match(second, /href="\/tags\/Markdown\/" rel="prev"/);
+    assert.doesNotMatch(second, /rel="next"/);
+    assert.doesNotMatch(await html('tags/Astro/index.html'), /rel="next"/);
+    const [, lowerCaseHref] = links.find(([, , tag]) => tag === 'astro');
+    assert.match(await html(`${lowerCaseHref.slice(1)}2/index.html`), /href="\/posts\/revised\/"/);
+  });
 
   await t.test('reads optional frontmatter and keeps legacy posts valid', async () => {
     const entries = JSON.parse(await readFile(path.join(root, 'dist/frontmatter.json'), 'utf8'));

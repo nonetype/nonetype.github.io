@@ -2,6 +2,7 @@
 title: "Markdown으로 첫 글 쓰기"
 date: "2026-01-01"
 description: "글 파일의 위치와 코드 블록 작성 예시입니다."
+tags: [Markdown]
 ---
 
 이 글의 원본은 `src/content/posts/welcome.md`입니다. 같은 폴더에
