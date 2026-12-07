@@ -82,10 +82,8 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
   border: 1px solid var(--rule);
   vertical-align: top;
 }
-.prose th {
-  background-color: var(--prose-tint);
-  text-align: start;
-}
+.prose th { background-color: var(--prose-tint); }
+.prose th:not([align]) { text-align: start; }
 
 .prose pre {
   padding: 1rem;
