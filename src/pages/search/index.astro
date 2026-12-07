@@ -1,0 +1,28 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getPublishedPosts } from '../../lib/posts';
+
+const unavailableMessage = import.meta.env.DEV
+  ? '개발 모드에서는 검색할 수 없습니다. 빌드 후 미리보기에서 사용할 수 있습니다.'
+  : (await getPublishedPosts()).length === 0
+    ? '아직 공개한 글이 없습니다.'
+    : undefined;
+---
+
+<Layout title="글 검색">
+  <h1>글 검색</h1>
+  {unavailableMessage ? (
+    <p>{unavailableMessage}</p>
+  ) : (
+    <>
+      <link rel="stylesheet" href="/pagefind/pagefind-component-ui.css" />
+      <script is:inline type="module" src="/pagefind/pagefind-component-ui.js"></script>
+      <div role="search" aria-label="글 검색">
+        <pagefind-input placeholder="글 제목과 본문 검색"></pagefind-input>
+        <pagefind-summary></pagefind-summary>
+        <pagefind-results hide-sub-results></pagefind-results>
+      </div>
+      <noscript><p>글을 검색하려면 자바스크립트를 켜 주세요.</p></noscript>
+    </>
+  )}
+</Layout>

@@ -13,7 +13,9 @@ const Title = compact ? 'span' : href ? 'h2' : 'h1';
 ---
 
 <time datetime={data.date}>{data.date}</time>{compact && ' '}
-<Title>{href ? <a href={href}>{data.title}</a> : data.title}</Title>
+<Title data-pagefind-body={Title === 'h1' ? '' : undefined}>
+  {href ? <a href={href}>{data.title}</a> : data.title}
+</Title>
 {!compact && (
   <>
     {data.description && <p>{data.description}</p>}
