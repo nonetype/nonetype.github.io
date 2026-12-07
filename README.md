@@ -1,0 +1,88 @@
+# nonetype 기술 블로그
+
+`src/content/posts/`에 Markdown 파일을 추가하면 Astro가 글 목록과 본문을
+정적 HTML로 만듭니다. 글 목록은 발행일이 최근인 글부터 보여 줍니다.
+
+## 로컬에서 실행하기
+
+[.nvmrc](.nvmrc)에 지정한 Node.js 버전을 사용하세요. nvm을 사용한다면 다음 명령을 실행하세요.
+
+```sh
+nvm install
+npm ci
+npm run dev
+```
+
+터미널에 표시된 로컬 주소를 여세요. 개발 서버를 실행한 상태에서 글을 편집하면 변경 사항을 볼 수 있습니다.
+
+## Markdown으로 글 쓰기
+
+[src/content/posts/welcome.md](src/content/posts/welcome.md)를 복사하거나
+`src/content/posts/my-note.md`를 만드세요.
+
+```markdown
+---
+title: "첫 개발 노트"
+date: "2026-01-02"
+---
+
+오늘 확인한 내용을 적습니다.
+```
+
+-   `title`과 `date`는 필수입니다. 발행일은 `"YYYY-MM-DD"` 형식으로 적으세요.
+-   목록에 요약을 표시하려면 `description`을 추가하세요.
+-   `draft: true`를 넣으면 개발 서버와 배포 결과 모두에서 글을 숨깁니다.
+    공개할 때 해당 줄을 지우세요. 공개 저장소에서는 초안의 원본 파일을 누구나 볼 수 있습니다.
+    발행일은 예약 발행에 쓰지 않습니다.
+
+위 글의 주소는 `/posts/my-note/`입니다. 하위 폴더도 주소에 포함됩니다.
+제목을 바꿔도 파일 경로를 유지하면 주소는 그대로입니다. 예시 글은 삭제해도 됩니다.
+
+## 설정과 테마 바꾸기
+
+-   [src/site.ts](src/site.ts)에서 블로그 이름, 소개, 기본 언어를 바꾸세요.
+    `pageSize`를 양의 정수로 설정하면 한 페이지의 글 수가 바뀝니다.
+    첫 페이지는 `/`, 두 번째 페이지는 `/2/`입니다. 페이지 분할은 Astro의
+    [`paginate()`][paginate]가 담당합니다.
+-   색과 글꼴, 본문 너비는 [src/styles/theme.css](src/styles/theme.css)의
+    `:root` 변수를 수정하세요. 공통 HTML은 [src/layouts/Layout.astro](src/layouts/Layout.astro)에 있습니다.
+-   목록과 본문의 배치를 바꾸려면 `src/pages/[...page].astro`와
+    `src/pages/posts/[...id].astro`를 수정하세요. 테마 패키지나 LLM API 키는 필요하지 않습니다.
+
+[paginate]: https://docs.astro.build/en/reference/routing-reference/#paginate
+
+## 배포 결과 미리 보기
+
+```sh
+npm run check
+npm test
+npm run build
+npm run preview
+```
+
+`npm test`는 임시 글로 페이지 분할, 본문 렌더링, 초안 제외를 검사합니다.
+잘못된 날짜에서 빌드가 실패하는지도 확인합니다. 실제 글은 수정하지 않습니다. `npm run preview`는 배포할 `dist/`를 로컬에서 보여 줍니다.
+
+## GitHub Pages로 전환하기
+
+[기존 저장소][legacy]의 `master`는 Jekyll로 `gh-pages`를 생성하고
+`nonetype.kr`을 사용합니다. 이 초기 프로젝트에는 기존 글과 이미지가 없습니다.
+기존 주소를 유지할 준비가 되기 전에는 배포를 켜지 마세요.
+
+1.  새 소스를 기존 `master`나 `gh-pages`를 덮어쓰지 않는 별도 브랜치에 두세요.
+    예를 들어 `astro-blog`를 사용할 수 있습니다.
+    [Astro Pages 워크플로](.github/workflows/astro-pages.yml)는 브랜치 푸시 때 검사하고 빌드합니다.
+    배포 브랜치를 지정하기 전에는 빌드 결과만 저장합니다.
+2.  [astro.config.mjs](astro.config.mjs)의 `site`는 `https://nonetype.github.io`입니다.
+    기존 도메인을 유지하려면 `site`를 `https://nonetype.kr`로 바꾸세요.
+    두 주소 모두 사용자 사이트이므로 저장소 이름을 `base`에 붙이지 않습니다.
+3.  전환할 때 기존 Jekyll 배포를 중지하고 **Settings > Pages > Source**에서
+    **GitHub Actions**를 선택하세요. **Custom domain**을 앞에서 고른 주소에 맞추세요.
+    `github.io` 주소만 사용하려면 기존 맞춤 도메인을 해제하세요.
+4.  **Settings > Secrets and variables > Actions > Variables**에
+    `ASTRO_PAGES_BRANCH`를 만들고 새 소스의 브랜치 이름을 넣으세요.
+    `github-pages` 환경에 브랜치 제한이 있다면 이 브랜치를 허용하세요.
+
+다음부터 지정한 브랜치에 글을 푸시하면 검사를 통과한 `dist/`를 GitHub Pages에 배포합니다.
+
+[legacy]: https://github.com/nonetype/nonetype.github.io

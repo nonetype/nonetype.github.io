@@ -1,0 +1,28 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import { getPublishedPosts } from '../../lib/posts';
+
+export const getStaticPaths = (async () =>
+  (await getPublishedPosts()).map((post) => ({
+    params: { id: post.id },
+    props: { post },
+  }))
+) satisfies GetStaticPaths;
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+---
+
+<Layout title={post.data.title} description={post.data.description}>
+  <article>
+    <header>
+      <time datetime={post.data.date}>{post.data.date}</time>
+      <h1>{post.data.title}</h1>
+      {post.data.description && <p>{post.data.description}</p>}
+    </header>
+    <div class="prose"><Content /></div>
+  </article>
+  <p><a href="/">글 목록으로</a></p>
+</Layout>
