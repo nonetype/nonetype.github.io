@@ -9,7 +9,7 @@ type Props = { data: CollectionEntry<'posts'>['data'] } & (
 
 const { data, href, compact = false, readingMinutes } = Astro.props;
 const isDetail = href === undefined;
-const Title = isDetail ? 'h1' : compact ? 'span' : 'h2';
+const Title = isDetail ? 'h1' : (compact ? 'span' : 'h2');
 ---
 
 {!isDetail && <time datetime={data.date}>{data.date}</time>}{compact && ' '}
