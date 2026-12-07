@@ -76,6 +76,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const single = await html('index.html');
   assert.match(single, /href="\/posts\/revised\/"/);
   assert.doesNotMatch(single, /aria-label="글 목록 페이지"|아직 공개한 글이 없습니다/);
+  assert.doesNotMatch(await html('posts/revised/index.html'), /관련 글|비공개 글/);
 
   await writeFile(path.join(posts, 'old.md'),
     '---\ntitle: 이전 글 Almanac\ndate: 2026-01-01\n---\nStream backpressure.\n');
@@ -151,6 +152,7 @@ author: " 김하늘 "
     for (const [term, expected] of [
       ['한겨울', [['/posts/winter-note/', '한겨울 기록']]],
       ['Almanac', [['/posts/old/', '이전 글 Almanac']]],
+      ['수정한', [['/posts/revised/', '최근에 수정한 글']]],
       ['고드름', [['/posts/notes/recent/', '최신 글']]],
       ['backpressure', [['/posts/old/', '이전 글 Almanac']]],
       ['초안입니다', []],
@@ -295,6 +297,30 @@ author: " 김하늘 "
     assert.match(page, /<time datetime="2026-02-01">2026-02-01<\/time>/);
     assert.match(page, /<p>최신 글 요약<\/p>/);
   }
+
+  await t.test('shows the closest published posts by shared tags and categories', async () => {
+    for (const [id, date, labels] of [
+      ['notes/tag-match', '2026-04-01', 'tags: [Astro]'],
+      ['category-match', '2026-04-01', 'categories: [Dev]'],
+      ['a-older-match', '2026-03-01', 'tags: [Markdown]'],
+      ['cross-field', '2026-05-01', 'tags: [Dev, ASTRO]\ncategories: [Markdown]'],
+    ]) {
+      await writeFile(path.join(posts, `${id}.md`), `---\ntitle: ${id}\ndate: ${date}\n${labels}\n---\n`);
+    }
+    rebuild();
+
+    const recent = await html('posts/notes/recent/index.html');
+    const related = recent.match(/<h2\b[^>]*>관련 글<\/h2>[\s\S]*?<\/ul>/)?.[0];
+    assert.ok(related, 'a post with matches must show a related list');
+    assert.deepEqual([...related.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => m.slice(1)), [
+      ['/posts/revised/', '최근에 수정한 글'],
+      ['/posts/category-match/', 'category-match'],
+      ['/posts/notes/tag-match/', 'notes/tag-match'],
+    ]);
+    for (const id of ['old', 'cross-field']) {
+      assert.doesNotMatch(await html(`posts/${id}/index.html`), /관련 글/, id);
+    }
+  });
 
   await t.test('rejects an invalid publication date', async () => {
     await writeFile(path.join(posts, 'invalid.md'), '---\ntitle: 잘못된 날짜\ndate: nope\n---\n');

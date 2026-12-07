@@ -1,18 +1,20 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import { render } from 'astro:content';
+import PostList from '../../components/PostList.astro';
 import PostSummary from '../../components/PostSummary.astro';
 import Layout from '../../layouts/Layout.astro';
-import { getPublishedPosts } from '../../lib/posts';
+import { getPublishedPosts, getRelatedPosts } from '../../lib/posts';
 
-export const getStaticPaths = (async () =>
-  (await getPublishedPosts()).map((post) => ({
+export const getStaticPaths = (async () => {
+  const posts = await getPublishedPosts();
+  return posts.map((post) => ({
     params: { id: post.id },
-    props: { post },
-  }))
-) satisfies GetStaticPaths;
+    props: { post, relatedPosts: getRelatedPosts(post, posts) },
+  }));
+}) satisfies GetStaticPaths;
 
-const { post } = Astro.props;
+const { post, relatedPosts } = Astro.props;
 const { Content } = await render(post);
 ---
 
@@ -27,5 +29,11 @@ const { Content } = await render(post);
     </header>
     <div class="prose" data-pagefind-body><Content /></div>
   </article>
+  {relatedPosts.length > 0 && (
+    <section>
+      <h2>관련 글</h2>
+      <PostList posts={relatedPosts} compact />
+    </section>
+  )}
   <p><a href="/">글 목록으로</a></p>
 </Layout>
