@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import { tagHref } from '../lib/tag-url.js';
 
 interface Props {
   data: CollectionEntry<'posts'>['data'];
@@ -12,3 +13,8 @@ const { data, href } = Astro.props;
 <time datetime={data.date}>{data.date}</time>
 {href ? <h2><a href={href}>{data.title}</a></h2> : <h1>{data.title}</h1>}
 {data.description && <p>{data.description}</p>}
+{data.tags.length > 0 && (
+  <p>태그: {data.tags.map((tag, index) => (
+    <>{index > 0 && ', '}<a href={tagHref(tag)} rel="tag">{tag}</a></>
+  ))}</p>
+)}
