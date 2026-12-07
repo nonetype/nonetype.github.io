@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>좁은 본문의 표 레이아웃 검사</title>
+<link rel="stylesheet" href="../../src/styles/theme.css">
+
+<main class="prose" style="width: 280px">
+  <table id="notes" lang="ja">
+    <thead><tr><th align="center">地点</th><th align="right">観測メモ</th></tr></thead>
+    <tbody><tr><td>山頂</td><td>前日の記録と比較するため観測担当者は積雪が尾根から谷まで続いている区間で雪面を踏まないように登山道の端から深さを測定しました。</td></tr></tbody>
+  </table>
+  <table id="wide">
+    <thead><tr><th>관측소</th><th>파일</th></tr></thead>
+    <tbody><tr><td>능선</td><td>north_ridge_snow_depth_observations_20250228.csv</td></tr></tbody>
+  </table>
+</main>
+<output id="result">검사 중</output>
+
+<script>
+  const notes = document.querySelector('#notes');
+  const wide = document.querySelector('#wide');
+  const heading = new Range();
+  heading.selectNodeContents(wide.querySelector('th'));
+  const failures = [];
+  if (notes.scrollWidth > notes.clientWidth) failures.push('일본어 문장이 줄바꿈되지 않음');
+  for (const cell of notes.tHead.rows[0].cells) {
+    if (!getComputedStyle(cell).textAlign.endsWith(cell.getAttribute('align'))) {
+      failures.push('표 제목의 명시적 정렬이 무시됨');
+    }
+  }
+  if (heading.getClientRects().length !== 1) failures.push('한글 열 제목이 낱글자로 끊김');
+  wide.scrollLeft = wide.scrollWidth;
+  if (!wide.scrollLeft) failures.push('긴 파일명이 있는 표를 스크롤할 수 없음');
+  wide.scrollLeft = 0;
+  document.querySelector('#result').textContent = failures.join('; ') || 'PASS';
+</script>
+</html>

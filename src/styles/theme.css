@@ -76,7 +76,7 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
   line-height: 1.5;
 }
 
-.prose table { display: block; border-collapse: collapse; word-break: keep-all; }
+.prose table { display: block; border-collapse: collapse; }
 .prose th, .prose td {
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--rule);
@@ -84,6 +84,7 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
 }
 .prose th { background-color: var(--prose-tint); }
 .prose th:not([align]) { text-align: start; }
+.prose th:lang(ko) { word-break: keep-all; }
 
 .prose pre {
   padding: 1rem;

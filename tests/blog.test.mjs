@@ -181,6 +181,16 @@ author: " 김하늘 "
       "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };");
   });
 
+  await t.test('wraps table prose without breaking labels or wide columns in Chromium', {
+    skip: !process.env.CHROME_BIN && 'set CHROME_BIN to run the browser layout check',
+  }, () => {
+    const probe = new URL('./fixtures/table-layout.html', import.meta.url);
+    const dom = execFileSync(process.env.CHROME_BIN, [
+      '--headless', '--dump-dom', `--user-data-dir=${path.join(root, 'chrome-profile')}`, probe.href,
+    ], { encoding: 'utf8', timeout: 30_000, stdio: 'pipe' });
+    assert.equal(dom.match(/<output id="result">([^<]+)<\/output>/)?.[1], 'PASS');
+  });
+
   await t.test('serves a Korean 404 page with the main menu and a link home', async () => {
     const response = await fetch(new URL('/posts/notes/missing-post/', origin), { redirect: 'manual' });
     assert.equal(response.status, 404);
