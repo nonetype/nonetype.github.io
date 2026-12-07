@@ -31,6 +31,13 @@ h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); }
 .site-header a { font-weight: 700; color: var(--ink); text-decoration: none; }
 
 time { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.post-timing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
 .post-list { list-style: none; padding: 0; margin-block: 2rem; }
 .post-list li { padding-block: 1.25rem; border-top: 1px solid var(--rule); }
 .post-list h2 { margin: 0.25rem 0; font-size: 1.35rem; }

@@ -101,7 +101,7 @@ a + b
   assert.doesNotMatch(await html('posts/revised/index.html'), /목차|관련 글|비공개 글/);
 
   await writeFile(path.join(posts, 'old.md'),
-    '---\ntitle: 이전 글 Almanac\ndate: 2026-01-01\n---\nStream backpressure.\n');
+    `---\ntitle: 이전 글 Almanac\ndate: 2026-01-01\n---\n${'겨울\t관측  '.repeat(99)}Stream backpressure.\n`);
   await cp(path.join(project, 'tests/fixtures/posts'), posts, { recursive: true });
   await writeFile(path.join(posts, 'notes/recent.md'),
     `---
@@ -116,6 +116,8 @@ author: " 김하늘 "
 **본문 확인**
 
 고드름 관찰 일지입니다.
+
+${'눈길 기록 '.repeat(100).trimEnd()}
 
 ![고드름 관찰 그림](./snow-depth.svg)
 
@@ -162,6 +164,43 @@ author: " 김하늘 "
   const article = await html('posts/notes/recent/index.html');
   assert.match(article, /<h1\b[^>]*>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
+
+  await t.test('shows dates, reading time, and ordered label links in the post header', () => {
+    const header = querySelector(parse(article), 'article header');
+    assert.ok(header);
+    const text = textContent(header).replace(/\s+/g, ' ');
+    assert.match(text, /발행일:?\s+2026-02-01/);
+    assert.match(text, /수정일:?\s+2026-02-10/);
+    assert.match(text, /읽기 소요 시간:?\s+약 2분/);
+    assert.deepEqual(querySelectorAll(header, 'time').map((time) =>
+      [time.attributes.datetime, textContent(time).trim()]), [
+      ['2026-02-01', '2026-02-01'], ['2026-02-10', '2026-02-10'],
+    ]);
+    for (const [path, label, names] of [
+      ['categories', '카테고리', ['개발 노트', 'Dev']],
+      ['tags', '태그', ['Markdown', 'Astro', 'astro']],
+    ]) {
+      assert.ok(text.includes(label), label);
+      assert.deepEqual(querySelectorAll(header, `a[href^="/${path}/"]`).map((link) =>
+        textContent(link).trim()), names);
+    }
+  });
+
+  await t.test('shows only populated optional fields and keeps reading time off lists', async () => {
+    for (const slug of ['old', 'revised']) {
+      const page = parse(await html(`posts/${slug}/index.html`));
+      const header = querySelector(page, 'article header');
+      assert.ok(header, slug);
+      const text = textContent(header).replace(/\s+/g, ' ');
+      assert.match(text, /읽기 소요 시간:?\s+약 1분/, slug);
+      if (slug === 'old') assert.doesNotMatch(text, /수정일|카테고리|태그/);
+    }
+    for (const page of [home, await html('archive/index.html')]) {
+      const list = querySelector(parse(page), 'main');
+      assert.ok(list);
+      assert.doesNotMatch(textContent(list), /발행일|수정일|읽기 소요 시간|약\s+\d+분/);
+    }
+  });
 
   await t.test('nests the contents and links each entry and permalink to the same heading', () => {
     const page = parse(article);
@@ -344,6 +383,8 @@ author: " 김하늘 "
       ['plaintext', []],
       ['연륜연대학', []],
       ['요약', []],
+      ['발행일', []],
+      ['읽기 소요 시간', []],
     ]) {
       const { results } = await pagefind.search(term);
       const matches = await Promise.all(results.map((result) => result.data()));
