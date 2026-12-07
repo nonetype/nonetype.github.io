@@ -23,9 +23,9 @@ const { Content } = await render(post);
 >
   <article>
     <header>
-      <PostSummary data={post.data} />
+      <PostSummary data={post.data} indexTitle />
     </header>
-    <div class="prose"><Content /></div>
+    <div class="prose" data-pagefind-body><Content /></div>
   </article>
   <p><a href="/">글 목록으로</a></p>
 </Layout>

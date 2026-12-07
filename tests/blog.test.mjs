@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { preview } from 'astro';
 import astro from 'astro/package.json' with { type: 'json' };
 import { site } from '../src/site.ts';
 
@@ -46,6 +47,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.match(empty, /아직 공개한 글이 없습니다\./);
   assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|비공개 글/);
   await assert.rejects(html('posts/private/index.html'), { code: 'ENOENT' });
+  assert.match(await html('search/index.html'), /아직 공개한 글이 없습니다/);
   const emptyArchive = await html('archive/index.html');
   assert.match(emptyArchive, /아직 공개한 글이 없습니다\./);
   assert.doesNotMatch(emptyArchive, /<h[23]\b|href="\/posts\//);
@@ -76,7 +78,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.doesNotMatch(single, /aria-label="글 목록 페이지"|아직 공개한 글이 없습니다/);
 
   await writeFile(path.join(posts, 'old.md'),
-    '---\ntitle: 이전 글\ndate: 2026-01-01\n---\n이전 글입니다.\n');
+    '---\ntitle: 이전 글 Almanac\ndate: 2026-01-01\n---\nStream backpressure.\n');
   await writeFile(path.join(posts, 'winter-note.md'),
     '---\ntitle: 한겨울 기록\ndate: 2025-02-28\n---\n');
   await writeFile(path.join(posts, 'notes/recent.md'),
@@ -90,6 +92,8 @@ updated: 2026-02-10
 author: " 김하늘 "
 ---
 **본문 확인**
+
+고드름 관찰 일지입니다.
 `);
   rebuild();
 
@@ -116,8 +120,48 @@ author: " 김하늘 "
     assert.doesNotMatch(last, /rel="next"/);
   });
   const article = await html('posts/notes/recent/index.html');
-  assert.match(article, /<h1>최신 글<\/h1>/);
+  assert.match(article, /<h1\b[^>]*>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
+
+  await t.test('finds published posts by Korean and English words in titles and bodies', async (t) => {
+    assert.match(home, /href="\/search\/"[^>]*>[^<]*검색/);
+    const server = await preview({ root, server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+    t.after(() => server.stop());
+    const origin = server.urls.local[0];
+
+    await t.test('serves the script and stylesheet linked from the search page', async () => {
+      const response = await fetch(new URL('search/', origin));
+      assert.equal(response.status, 200);
+      const page = await response.text();
+      for (const [tag, type] of [
+        [/<script\b[^>]*\bsrc="(\/pagefind\/[^"]+)"/, /javascript/],
+        [/<link\b(?=[^>]*\brel="stylesheet")[^>]*\bhref="(\/pagefind\/[^"]+)"/, /text\/css/],
+      ]) {
+        const asset = page.match(tag)?.[1];
+        assert.ok(asset, `search page must link a ${type} asset`);
+        const resource = await fetch(new URL(asset, origin));
+        assert.equal(resource.status, 200, asset);
+        assert.match(resource.headers.get('content-type') ?? '', type, asset);
+      }
+    });
+
+    const pagefind = await import(pathToFileURL(path.join(root, 'dist/pagefind/pagefind.js')));
+    await pagefind.options({ basePath: new URL('pagefind/', origin).href, baseUrl: '/' });
+
+    for (const [term, expected] of [
+      ['한겨울', [['/posts/winter-note/', '한겨울 기록']]],
+      ['Almanac', [['/posts/old/', '이전 글 Almanac']]],
+      ['고드름', [['/posts/notes/recent/', '최신 글']]],
+      ['backpressure', [['/posts/old/', '이전 글 Almanac']]],
+      ['초안입니다', []],
+      ['아카이브', []],
+      ['요약', []],
+    ]) {
+      const { results } = await pagefind.search(term);
+      const matches = await Promise.all(results.map((result) => result.data()));
+      assert.deepEqual(matches.map(({ url, meta }) => [url, meta.title]), expected, term);
+    }
+  });
 
   await t.test('archives all published posts by publication year and month on one page', async () => {
     assert.match(home, /href="\/archive\/"[^>]*>아카이브<\/a>/);
