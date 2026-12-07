@@ -2,14 +2,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import * as pagefind from 'pagefind';
-import { postMarkdown } from './src/lib/post-markdown.ts';
+import { postMarkdown, shikiConfig } from './src/lib/post-markdown.ts';
 import { site } from './src/site.ts';
 
 export default defineConfig({
   site: site.url,
   output: 'static',
   trailingSlash: 'always',
-  markdown: { processor: postMarkdown },
+  markdown: { processor: postMarkdown, shikiConfig },
   integrations: [{
     name: 'pagefind',
     hooks: {
