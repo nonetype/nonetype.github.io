@@ -3,9 +3,14 @@ import { createHash } from 'node:crypto';
 
 /** @param {string} tag */
 export function tagSegment(tag) {
-  const readable = /^[\p{L}\p{N} _+-]+$/u.test(tag) && tag === tag.normalize();
-  if (readable && Buffer.byteLength(tag) <= 255) {
-    return tag;
+  if (/^[A-Za-z0-9가-힣 _+-]+$/u.test(tag)) {
+    const capitals = [...tag.matchAll(/[A-Z]/g)].map((match) => match.index);
+    const titleCase = capitals.length === 1 && capitals[0] === 0;
+    const segment = titleCase || !/[A-Za-z]/.test(tag) ? tag : `${tag}~${capitals.join('-')}`;
+    const windowsDevice = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(segment);
+    if (!windowsDevice && Buffer.byteLength(segment) <= 255) {
+      return segment;
+    }
   }
   return `~${createHash('sha256').update(tag, 'utf16le').digest('hex')}`;
 }

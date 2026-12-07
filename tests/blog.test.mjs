@@ -63,7 +63,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     pageSize: 1,
   });
   await writeFile(path.join(posts, 'revised.md'),
-    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++"]\n---\n');
+    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\n---\n');
   rebuild();
   const single = await html('index.html');
   assert.match(single, /href="\/posts\/revised\/"/);
@@ -121,7 +121,10 @@ author: " 김하늘 "
     assert.match(index, /href="\/tags\/C\+\+\/"/);
     const links = [...index.matchAll(/<a href="(\/tags\/[^"]+\/)"[^>]*>([^<]+)<\/a>/g)];
     assert.deepEqual(links.map(([, , tag]) => tag),
-      ['..', '개발 / 노트', '개발 노트', 'astro', 'Astro', 'C++', 'Markdown']);
+      ['..', '개발 / 노트', '개발 노트', 'astro', 'Astro', 'C++', 'Con', 'Markdown']);
+    const directories = links.map(([, href]) => decodeURIComponent(href).normalize('NFD').toLowerCase());
+    assert.equal(new Set(directories).size, links.length, 'tag directories must also differ without case');
+    assert.ok(!directories.includes('/tags/con/'), 'CON is a reserved directory name on Windows');
     for (const [, href, tag] of links) {
       const url = new URL(href, 'https://blog.example.test');
       const pathname = decodeURIComponent(url.pathname);
@@ -142,7 +145,8 @@ author: " 김하늘 "
     assert.match(second, /href="\/tags\/Markdown\/" rel="prev"/);
     assert.doesNotMatch(second, /rel="next"/);
     assert.doesNotMatch(await html('tags/Astro/index.html'), /rel="next"/);
-    assert.match(await html('tags/astro/2/index.html'), /href="\/posts\/revised\/"/);
+    const [, lowerCaseHref] = links.find(([, , tag]) => tag === 'astro');
+    assert.match(await html(`${lowerCaseHref.slice(1)}2/index.html`), /href="\/posts\/revised\/"/);
   });
 
   await t.test('reads optional frontmatter and keeps legacy posts valid', async () => {
