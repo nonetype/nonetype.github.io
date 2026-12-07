@@ -16,6 +16,7 @@ const { title, description = site.description } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <meta name="author" content={site.author} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <title>{title} | {site.name}</title>
   </head>
@@ -23,5 +24,12 @@ const { title, description = site.description } = Astro.props;
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>
     <header class="site-header"><a href="/">{site.name}</a></header>
     <main id="main"><slot /></main>
+    {site.socialLinks.length > 0 && (
+      <footer>
+        <nav aria-label="소셜 링크">
+          {site.socialLinks.map(({ label, href }) => <a href={href} rel="me">{label}</a>)}
+        </nav>
+      </footer>
+    )}
   </body>
 </html>

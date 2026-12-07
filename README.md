@@ -40,10 +40,21 @@ date: "2026-01-02"
 
 ## 설정과 테마 바꾸기
 
--   [src/site.ts](src/site.ts)에서 블로그 이름, 소개, 기본 언어를 바꾸세요.
-    `pageSize`를 양의 정수로 설정하면 한 페이지의 글 수가 바뀝니다.
-    첫 페이지는 `/`, 두 번째 페이지는 `/2/`입니다. 페이지 분할은 Astro의
-    [`paginate()`][paginate]가 담당합니다.
+[src/site.ts](src/site.ts)의 `site` 객체에서 사이트 설정을 바꾸세요.
+
+| 항목 | 쓰임 |
+| --- | --- |
+| `name` | 사이트 머리글과 페이지 제목에 표시할 이름 |
+| `description` | 글 목록에 표시할 소개. 설명이 없는 글의 기본 메타 설명으로도 사용합니다. |
+| `lang` | HTML 문서의 언어 태그. 예: `ko` |
+| `url` | `https://`를 포함한 배포 주소. Astro가 각 페이지의 대표 URL(`canonical`)을 만들 때 사용합니다. |
+| `author` | `<meta name="author">`에 넣을 작성자 이름 |
+| `socialLinks` | 페이지 하단에 표시할 링크 배열. 항목마다 `label`에 표시 이름, `href`에 프로필 URL을 적으세요. 빈 배열이면 표시하지 않습니다. |
+| `pageSize` | 목록 한 페이지에 표시할 글 수. 양의 정수를 사용하세요. |
+
+첫 목록 페이지는 `/`, 두 번째 페이지는 `/2/`입니다. 페이지 분할은 Astro의
+[`paginate()`][paginate]가 담당합니다.
+
 -   색과 글꼴, 본문 너비는 [src/styles/theme.css](src/styles/theme.css)의
     `:root` 변수를 수정하세요. 모든 페이지의 메타데이터와 사이트 머리글은
     [src/layouts/Layout.astro](src/layouts/Layout.astro)에서 출력합니다.
@@ -66,7 +77,7 @@ npm run build
 npm run preview
 ```
 
-`npm test`는 임시 글로 페이지 분할, 본문 렌더링, 초안 제외를 검사합니다.
+`npm test`는 임시 설정과 글로 메타데이터, 소셜 링크, 페이지 분할, 본문 렌더링, 초안 제외를 검사합니다.
 잘못된 날짜에서 빌드가 실패하는지도 확인합니다. 실제 글은 수정하지 않습니다. `npm run preview`는 배포할 `dist/`를 로컬에서 보여 줍니다.
 
 ## GitHub Pages로 전환하기
@@ -79,8 +90,8 @@ npm run preview
     예를 들어 `astro-blog`를 사용할 수 있습니다.
     [Astro Pages 워크플로](.github/workflows/astro-pages.yml)는 브랜치 푸시 때 검사하고 빌드합니다.
     배포 브랜치를 지정하기 전에는 빌드 결과만 저장합니다.
-2.  [astro.config.mjs](astro.config.mjs)의 `site`는 `https://nonetype.github.io`입니다.
-    기존 도메인을 유지하려면 `site`를 `https://nonetype.kr`로 바꾸세요.
+2.  [src/site.ts](src/site.ts)의 `url`을 배포 주소에 맞추세요.
+    GitHub 기본 주소는 `https://nonetype.github.io`, 기존 맞춤 도메인은 `https://nonetype.kr`입니다.
     두 주소 모두 사용자 사이트이므로 저장소 이름을 `base`에 붙이지 않습니다.
 3.  전환할 때 기존 Jekyll 배포를 중지하고 **Settings > Pages > Source**에서
     **GitHub Actions**를 선택하세요. **Custom domain**을 앞에서 고른 주소에 맞추세요.
