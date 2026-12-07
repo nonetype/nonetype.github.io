@@ -9,33 +9,38 @@ type Props = { data: CollectionEntry<'posts'>['data'] } & (
 
 const { data, href, compact = false, readingMinutes } = Astro.props;
 const isDetail = href === undefined;
-const Title = isDetail ? 'h1' : (compact ? 'span' : 'h2');
 ---
 
-{!isDetail && <time datetime={data.date}>{data.date}</time>}{compact && ' '}
-<Title
-  data-pagefind-body={isDetail ? '' : undefined}
-  data-pagefind-meta={isDetail ? 'title' : undefined}
->
-  {isDetail ? data.title : <a href={href}>{data.title}</a>}
-</Title>
-{isDetail && (
-  <p class="post-timing">
-    <span>발행일: <time datetime={data.date}>{data.date}</time></span>
-    {data.updated && <span>수정일: <time datetime={data.updated}>{data.updated}</time></span>}
-    <span>읽기 소요 시간: 약 {readingMinutes}분</span>
-  </p>
+{isDetail ? (
+  <>
+    <h1 data-pagefind-body="" data-pagefind-meta="title">{data.title}</h1>
+    <p class="post-timing">
+      <span>발행일: <time datetime={data.date}>{data.date}</time></span>
+      {data.updated && <span>수정일: <time datetime={data.updated}>{data.updated}</time></span>}
+      <span>읽기 소요 시간: 약 {readingMinutes}분</span>
+    </p>
+  </>
+) : compact ? (
+  <>
+    <time datetime={data.date}>{data.date}</time>{' '}
+    <span><a href={href}>{data.title}</a></span>
+  </>
+) : (
+  <div class="post-summary-heading">
+    <h2><a href={href}>{data.title}</a></h2>
+    <time datetime={data.date}>{data.date}</time>
+  </div>
 )}
 {!compact && (
   <>
-    {data.description && <p>{data.description}</p>}
+    {data.description && <p class="post-summary-description">{data.description}</p>}
     {data.categories.length > 0 && (
-      <p>카테고리: {data.categories.map((category, index) => (
+      <p class="post-summary-labels">카테고리: {data.categories.map((category, index) => (
         <>{index > 0 && ', '}<a href={labelHref('categories', category)}>{category}</a></>
       ))}</p>
     )}
     {data.tags.length > 0 && (
-      <p>태그: {data.tags.map((tag, index) => (
+      <p class="post-summary-labels">태그: {data.tags.map((tag, index) => (
         <>{index > 0 && ', '}<a href={labelHref('tags', tag)} rel="tag">{tag}</a></>
       ))}</p>
     )}

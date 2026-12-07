@@ -49,6 +49,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const empty = await html('index.html');
   assert.match(empty, /<main\b/);
   assert.match(empty, /아직 공개한 글이 없습니다\./);
+  assert.equal(querySelector(parse(empty), 'main ul'), undefined);
   assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|비공개 글/);
   await assert.rejects(html('posts/private/index.html'), { code: 'ENOENT' });
   assert.match(await html('search/index.html'), /아직 공개한 글이 없습니다/);
@@ -100,8 +101,9 @@ a + b
   assert.doesNotMatch(single, /aria-label="글 목록 페이지"|아직 공개한 글이 없습니다/);
   assert.doesNotMatch(await html('posts/revised/index.html'), /목차|관련 글|비공개 글/);
 
+  const almanacTitle = '이전 글 Almanac · ReadableStreamDefaultController.desiredSize 살펴보기';
   await writeFile(path.join(posts, 'old.md'),
-    `---\ntitle: 이전 글 Almanac\ndate: 2026-01-01\n---\n${'겨울\t관측  '.repeat(99)}Stream backpressure.\n`);
+    `---\ntitle: ${almanacTitle}\ndate: 2026-01-01\n---\n${'겨울\t관측  '.repeat(99)}Stream backpressure.\n`);
   await cp(path.join(project, 'tests/fixtures/posts'), posts, { recursive: true });
   await writeFile(path.join(posts, 'notes/recent.md'),
     `---
@@ -299,7 +301,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     }
   });
 
-  await t.test('renders Markdown in Chromium', {
+  await t.test('renders blog pages in Chromium', {
     skip: !process.env.CHROME_BIN && 'set CHROME_BIN to run the browser checks',
   }, async (t) => {
     const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
@@ -307,6 +309,32 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     const page = await browser.newPage({
       viewport: { width: 360, height: 720 },
       permissions: ['clipboard-read', 'clipboard-write'],
+    });
+
+    await t.test('keeps a long post title readable with its publication date', async (t) => {
+      const list = await browser.newPage({ viewport: { width: 320, height: 720 } });
+      t.after(() => list.close());
+      await list.goto(new URL('2/', origin).href);
+      const title = list.getByRole('heading', { level: 2, name: almanacTitle }).getByRole('link');
+      const date = list.getByText('2026-01-01', { exact: true });
+
+      const mobileTitle = await title.boundingBox();
+      const mobileDate = await date.boundingBox();
+      assert.ok(mobileDate.y >= mobileTitle.y + mobileTitle.height, 'the date follows the full title');
+      assert.ok(await title.evaluate((link) => {
+        const text = document.createRange();
+        text.selectNodeContents(link);
+        return [...text.getClientRects()].every((rect) => rect.left >= 0 && rect.right <= innerWidth);
+      }), 'the whole technical name fits on screen');
+
+      await list.setViewportSize({ width: 1280, height: 720 });
+      const wideTitle = await title.boundingBox();
+      const wideDate = await date.boundingBox();
+      assert.ok(wideDate.x >= wideTitle.x + wideTitle.width &&
+        wideDate.y < wideTitle.y + wideTitle.height && wideTitle.y < wideDate.y + wideDate.height,
+        'the date sits beside the title');
+      await title.press('Enter');
+      await list.waitForURL(new URL('posts/old/', origin).href);
     });
 
     await t.test('wraps table prose without breaking labels or wide columns', async () => {
@@ -421,10 +449,10 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
     for (const [term, expected] of [
       ['한겨울', [['/posts/winter-note/', '한겨울 기록']]],
-      ['Almanac', [['/posts/old/', '이전 글 Almanac']]],
+      ['Almanac', [['/posts/old/', almanacTitle]]],
       ['수정한', [['/posts/revised/', '최근에 수정한 글']]],
       ['고드름', [['/posts/notes/recent/', '최신 글']]],
-      ['backpressure', [['/posts/old/', '이전 글 Almanac']]],
+      ['backpressure', [['/posts/old/', almanacTitle]]],
       ['station', [['/posts/winter-note/', '한겨울 기록']]],
       ['초안입니다', []],
       ['아카이브', []],
@@ -585,7 +613,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
   for (const page of [home, article]) {
     assert.match(page, /<time datetime="2026-02-01">2026-02-01<\/time>/);
-    assert.match(page, /<p>최신 글 요약<\/p>/);
+    assert.ok(textContent(querySelector(parse(page), 'main')).includes('최신 글 요약'));
   }
 
   await t.test('shows the closest published posts by shared tags and categories', async () => {
