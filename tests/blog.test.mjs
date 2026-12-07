@@ -117,6 +117,8 @@ author: " 김하늘 "
 
 고드름 관찰 일지입니다.
 
+![고드름 관찰 그림](./snow-depth.svg)
+
 ### 준비와 **설치**
 
 ##### 세부 \`설정\`
@@ -228,11 +230,6 @@ author: " 김하늘 "
       ['눈금 확인', true, true], ['사진 정리', false, true],
     ]);
     assert.match(post, /<blockquote>\s*<p>바람이 약한 곳에서 측정했습니다\.<\/p>/);
-    const image = post.match(/<img\b(?=[^>]*\balt="북쪽 능선과 남쪽 계곡의 적설량 비교")[^>]*\bsrc="([^"]+)"/);
-    assert.ok(image, 'the chart must have its alt text and a source');
-    const asset = await fetch(new URL(image[1], response.url));
-    assert.equal(asset.status, 200);
-    assert.match(asset.headers.get('content-type') ?? '', /^image\//);
     assert.match(post, /<a\b[^>]*href="\/about\/"[^>]*>관측자 정보<\/a>/);
     assert.match(post, /<del>밀리미터<\/del>/);
     assert.match(post, /<code>depthCm<\/code>/);
@@ -241,6 +238,23 @@ author: " 김하늘 "
     const fence = post.match(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/);
     assert.match(fence?.[1] ?? '', /<span\b[^>]*style="[^"]*color:[^"]+"[^>]*>const<\/span>/);
     assert.equal(fence?.[1].replace(/<[^>]+>/g, '').trim(), observationCode);
+  });
+
+  await t.test('serves each Markdown post its own sibling image when filenames match', async () => {
+    for (const [slug, alt, width] of [
+      ['winter-note', '북쪽 능선과 남쪽 계곡의 적설량 비교', '840'],
+      ['notes/recent', '고드름 관찰 그림', '120'],
+    ]) {
+      const page = await fetch(new URL(`posts/${slug}/`, origin));
+      assert.equal(page.status, 200, slug);
+      const image = querySelector(parse(await page.text()), `.prose img[alt="${alt}"]`);
+      assert.ok(image?.attributes.src, `${slug} must have an image with alt text "${alt}" and a source`);
+      const asset = await fetch(new URL(image.attributes.src, page.url));
+      assert.equal(asset.status, 200, slug);
+      assert.match(asset.headers.get('content-type') ?? '', /^image\/svg\+xml\b/, slug);
+      const svg = querySelector(parse(await asset.text()), 'svg');
+      assert.equal(svg?.attributes.width, width, slug);
+    }
   });
 
   await t.test('renders Markdown in Chromium', {

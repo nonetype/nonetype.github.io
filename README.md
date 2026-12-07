@@ -58,6 +58,16 @@ author: "김하늘"
 위 글의 주소는 `/posts/my-note/`입니다. 하위 폴더도 주소에 포함됩니다.
 제목을 바꿔도 파일 경로를 유지하면 주소는 그대로입니다. 예시 글은 삭제해도 됩니다.
 
+Markdown 파일과 같은 폴더의 이미지는 `./파일명`으로 참조할 수 있습니다.
+예를 들어 `src/content/posts/notes/`에 `winter-note.md`와
+[snow-depth.svg](tests/fixtures/posts/snow-depth.svg)를 함께 두고 `winter-note.md`에 다음을 적으세요.
+
+```markdown
+![북쪽 능선과 남쪽 계곡의 적설량 비교](./snow-depth.svg)
+```
+
+Astro가 빌드에 이미지를 포함하므로 `public/`에 따로 복사할 필요가 없습니다.
+
 본문에 `## 설치`, `### Linux`처럼 제목을 쓰면 글 상단에 **목차**가 생깁니다.
 목차에서 제목을 누르면 해당 절로 이동합니다. 제목 옆의 `#` 링크 주소를 복사하면
 그 절을 공유할 수 있습니다. 본문에 제목이 없는 글에는 목차가 나오지 않습니다.
