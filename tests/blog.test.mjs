@@ -31,8 +31,15 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const html = (name) => readFile(path.join(root, 'dist', name), 'utf8');
   const rebuild = () => execFileSync(process.execPath, [cli, 'build'], { cwd: root, stdio: 'pipe' });
 
+  await writeFile(path.join(root, 'src/pages/frontmatter.json.js'), `
+    import { getCollection } from 'astro:content';
+    export async function GET() {
+      const posts = await getCollection('posts');
+      return Response.json(Object.fromEntries(posts.map(({ id, data }) => [id, data])));
+    }
+  `);
   await writeFile(path.join(posts, 'private.md'),
-    '---\ntitle: 비공개 글\ndate: 2026-03-01\ndraft: true\n---\n초안입니다.\n');
+    '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ndraft: true\n---\n초안입니다.\n');
   rebuild();
   const empty = await html('index.html');
   assert.match(empty, /<main\b/);
@@ -52,14 +59,27 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     ],
     pageSize: 1,
   });
+  await writeFile(path.join(posts, 'revised.md'),
+    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\n---\n');
   await writeFile(path.join(posts, 'old.md'),
     '---\ntitle: 이전 글\ndate: 2026-01-01\n---\n이전 글입니다.\n');
   await writeFile(path.join(posts, 'notes/recent.md'),
-    '---\ntitle: 최신 글\ndate: "2026-02-01"\ndescription: 최신 글 요약\n---\n**본문 확인**\n');
+    `---
+title: 최신 글
+date: "2026-02-01"
+description: 최신 글 요약
+tags: [" Markdown ", Astro, astro]
+categories: [" 개발 노트 "]
+updated: 2026-02-10
+author: " 김하늘 "
+---
+**본문 확인**
+`);
   rebuild();
 
   const home = await html('index.html');
   const second = await html('2/index.html');
+  assert.match(await html('3/index.html'), /href="\/posts\/revised\/"/, 'an update must not reorder published posts');
   assert.match(home, /<h2>\s*<a href="\/posts\/notes\/recent\/">최신 글<\/a>\s*<\/h2>/);
   assert.match(home, /href="\/2\/"/);
   assert.doesNotMatch(home, /이전 글|비공개 글/);
@@ -69,6 +89,20 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const article = await html('posts/notes/recent/index.html');
   assert.match(article, /<h1>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
+
+  await t.test('reads optional frontmatter and keeps legacy posts valid', async () => {
+    const entries = JSON.parse(await readFile(path.join(root, 'dist/frontmatter.json'), 'utf8'));
+    const recent = entries['notes/recent'];
+    assert.deepEqual(recent.tags, ['Markdown', 'Astro', 'astro']);
+    assert.deepEqual(recent.categories, ['개발 노트']);
+    assert.equal(recent.updated, '2026-02-10');
+    assert.equal(recent.author, '김하늘');
+    assert.deepEqual(entries.old.tags, []);
+    assert.deepEqual(entries.old.categories, []);
+    assert.equal(entries.old.updated, undefined);
+    assert.equal(entries.old.author, undefined);
+    assert.equal(entries.private.updated, '2026-03-01');
+  });
 
   await t.test('applies site settings to the list and post pages', async () => {
     assert.doesNotMatch(empty, /aria-label="소셜 링크"/);
@@ -81,7 +115,6 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
       assert.ok(page.includes(`<link rel="canonical" href="${canonical}">`), canonical);
       assert.match(page, /<html lang="ko-KR">/);
       assert.match(page, /<a href="\/">테스트 블로그<\/a>/);
-      assert.match(page, /<meta name="author" content="테스트 작성자">/);
       assert.match(page, /href="https:\/\/code\.example\.test\/me"[^>]*>코드<\/a>/);
       assert.match(page, /href="https:\/\/social\.example\.test\/@writer"[^>]*>프로필<\/a>/);
     }
@@ -89,7 +122,12 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     assert.match(home, /<p>사이트 기본 설명<\/p>/);
     assert.match(home, /<meta name="description" content="사이트 기본 설명">/);
     assert.match(article, /<meta name="description" content="최신 글 요약">/);
-    assert.match(await html('posts/old/index.html'), /<meta name="description" content="사이트 기본 설명">/);
+    const oldArticle = await html('posts/old/index.html');
+    assert.match(oldArticle, /<meta name="description" content="사이트 기본 설명">/);
+    assert.match(article, /<meta name="author" content="김하늘">/);
+    for (const page of [home, second, oldArticle]) {
+      assert.match(page, /<meta name="author" content="테스트 작성자">/);
+    }
   });
 
   for (const page of [home, article]) {
@@ -99,6 +137,23 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
 
   await t.test('rejects an invalid publication date', async () => {
     await writeFile(path.join(posts, 'invalid.md'), '---\ntitle: 잘못된 날짜\ndate: nope\n---\n');
-    assert.throws(rebuild, /date/);
+    assert.throws(rebuild, /\bdate\b/);
   });
+
+  for (const [field, value] of [
+    ['tags', 'Astro'],
+    ['tags', '[" Astro ", Astro]'],
+    ['categories', '[42]'],
+    ['categories', '[" "]'],
+    ['updated', '"2026-02-30"'],
+    ['updated', '"2025-12-31"'],
+    ['author', '"  "'],
+    ['author', '[김하늘]'],
+  ]) {
+    await t.test(`rejects ${field}: ${value}`, async () => {
+      await writeFile(path.join(posts, 'invalid.md'),
+        `---\ntitle: 검증용 글\ndate: 2026-01-01\n${field}: ${value}\n---\n`);
+      assert.throws(rebuild, new RegExp(`\\b${field}\\b`));
+    });
+  }
 });
