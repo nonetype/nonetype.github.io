@@ -1,0 +1,19 @@
+---
+import PostOutline from './PostOutline.astro';
+import type { OutlineItem } from '../lib/post-outline';
+
+interface Props {
+  items: readonly OutlineItem[];
+}
+
+const { items } = Astro.props;
+---
+
+<ol>
+  {items.map(({ slug, text, children }) => (
+    <li>
+      <a href={`#${slug}`}>{text.trim() || '제목 없음'}</a>
+      {children.length > 0 && <PostOutline items={children} />}
+    </li>
+  ))}
+</ol>
