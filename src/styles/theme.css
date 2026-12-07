@@ -45,7 +45,6 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
 }
 .post-outline ol { margin-block: 0; padding-inline-start: 1.5rem; }
 
-.prose { margin-block: 2rem; }
 .heading-permalink {
   display: inline-block;
   min-inline-size: 1.5rem;
@@ -54,9 +53,67 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
   font-size: 0.85em;
 }
 .heading-permalink::before { content: '#'; }
-.prose img { max-width: 100%; height: auto; }
-.prose pre, .prose table { overflow-x: auto; }
-.prose pre { padding: 1rem; border-radius: 0.35rem; }
+
+.prose {
+  --prose-tint: color-mix(in srgb, var(--rule) 40%, var(--paper));
+  margin-block: 2rem;
+}
+
+.prose a { text-decoration: underline 0.08em; }
+.prose a:is(:hover, :focus-visible) { text-decoration-thickness: 0.14em; }
+
+.prose img { max-inline-size: 100%; block-size: auto; border-radius: 0.35rem; vertical-align: middle; }
+
+.prose :is(ul, ol) { padding-inline-start: 1.75rem; }
+.prose li + li, .prose li > :is(ul, ol) { margin-block-start: 0.25rem; }
+.prose ul > .task-list-item { list-style-type: none; }
+.prose ul > .task-list-item > input:first-child,
+.prose ul > .task-list-item > p:first-child > input:first-child {
+  font: inherit;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-block: 0;
+  margin-inline: -1.5em 0.25em;
+  vertical-align: -0.1em;
+  accent-color: var(--accent);
+}
+
+.prose blockquote {
+  margin: 1.25rem 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid var(--accent);
+  color: var(--muted);
+}
+
+.prose pre, .prose table {
+  max-inline-size: 100%;
+  margin-block: 1.25rem;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  line-height: 1.5;
+}
+
 .prose table { display: block; border-collapse: collapse; }
-.prose th, .prose td { padding: 0.4rem 0.65rem; border: 1px solid var(--rule); }
-.prose blockquote { margin-inline: 0; padding-left: 1rem; border-left: 3px solid var(--rule); }
+.prose th, .prose td {
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--rule);
+  vertical-align: top;
+}
+.prose th { background-color: var(--prose-tint); }
+.prose th:not([align]) { text-align: start; }
+.prose th:lang(ko) { word-break: keep-all; }
+
+.prose pre {
+  padding: 1rem;
+  border-radius: 0.35rem;
+  background-color: var(--prose-tint);
+  font-size: 0.875rem;
+  white-space: pre;
+}
+
+.prose code:not(pre code) {
+  padding: 0.1em 0.3em;
+  border-radius: 0.25rem;
+  background-color: var(--prose-tint);
+  font-size: 0.9em;
+}

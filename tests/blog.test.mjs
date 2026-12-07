@@ -96,8 +96,7 @@ description: 연구 활동 소개
 
   await writeFile(path.join(posts, 'old.md'),
     '---\ntitle: 이전 글 Almanac\ndate: 2026-01-01\n---\nStream backpressure.\n');
-  await writeFile(path.join(posts, 'winter-note.md'),
-    '---\ntitle: 한겨울 기록\ndate: 2025-02-28\n---\n');
+  await cp(path.join(project, 'tests/fixtures/posts'), posts, { recursive: true });
   await writeFile(path.join(posts, 'notes/recent.md'),
     `---
 title: 최신 글
@@ -207,6 +206,43 @@ author: " 김하늘 "
   const server = await preview({ root, server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
   t.after(() => server.stop());
   const origin = server.urls.local[0];
+
+  await t.test('renders GFM and Markdown elements in a published post', async () => {
+    const response = await fetch(new URL('posts/winter-note/', origin));
+    assert.equal(response.status, 200);
+    const post = await response.text();
+    const table = post.match(/<table\b[^>]*>([\s\S]*?)<\/table>/)?.[1] ?? '';
+    assert.match(table, /<th\b[^>]*>관측소<\/th>/);
+    assert.match(table, /<td\b[^>]*>14 cm<\/td>/);
+    assert.match(post, /<ol\b[^>]*>\s*<li\b[^>]*>적설량 측정\s*<ul\b[^>]*>\s*<li\b[^>]*>눈금자를 세웁니다\.<\/li>/);
+    const tasks = [...post.matchAll(/(<input\b[^>]*\btype="checkbox"[^>]*>)\s*([^<]+)<\/li>/g)];
+    assert.deepEqual(tasks.map(([, input, label]) =>
+      [label.trim(), /\bchecked\b/.test(input), /\bdisabled\b/.test(input)]), [
+      ['눈금 확인', true, true], ['사진 정리', false, true],
+    ]);
+    assert.match(post, /<blockquote>\s*<p>바람이 약한 곳에서 측정했습니다\.<\/p>/);
+    const image = post.match(/<img\b(?=[^>]*\balt="북쪽 능선과 남쪽 계곡의 적설량 비교")[^>]*\bsrc="([^"]+)"/);
+    assert.ok(image, 'the chart must have its alt text and a source');
+    const asset = await fetch(new URL(image[1], response.url));
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get('content-type') ?? '', /^image\//);
+    assert.match(post, /<a\b[^>]*href="\/about\/"[^>]*>관측자 정보<\/a>/);
+    assert.match(post, /<del>밀리미터<\/del>/);
+    assert.match(post, /<code>depthCm<\/code>/);
+    const fence = post.match(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/);
+    assert.equal(fence?.[1].replace(/<[^>]+>/g, '').trim(),
+      "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };");
+  });
+
+  await t.test('wraps table prose without breaking labels or wide columns in Chromium', {
+    skip: !process.env.CHROME_BIN && 'set CHROME_BIN to run the browser layout check',
+  }, () => {
+    const probe = new URL('./fixtures/table-layout.html', import.meta.url);
+    const dom = execFileSync(process.env.CHROME_BIN, [
+      '--headless', '--dump-dom', `--user-data-dir=${path.join(root, 'chrome-profile')}`, probe.href,
+    ], { encoding: 'utf8', timeout: 30_000, stdio: 'pipe' });
+    assert.equal(dom.match(/<output id="result">([^<]+)<\/output>/)?.[1], 'PASS');
+  });
 
   await t.test('serves a Korean 404 page with the main menu and a link home', async () => {
     const response = await fetch(new URL('/posts/notes/missing-post/', origin), { redirect: 'manual' });
