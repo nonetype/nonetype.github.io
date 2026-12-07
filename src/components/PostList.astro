@@ -4,16 +4,17 @@ import PostSummary from './PostSummary.astro';
 
 interface Props {
   posts: ReadonlyArray<CollectionEntry<'posts'>>;
+  compact?: boolean;
 }
 
-const { posts } = Astro.props;
+const { posts, compact = false } = Astro.props;
 ---
 
 {posts.length === 0 && <p>아직 공개한 글이 없습니다.</p>}
-<ul class="post-list">
+<ul class={compact ? undefined : 'post-list'}>
   {posts.map(({ id, data }) => (
     <li>
-      <PostSummary data={data} href={`/posts/${id}/`} />
+      <PostSummary data={data} href={`/posts/${id}/`} compact={compact} />
     </li>
   ))}
 </ul>

@@ -5,21 +5,27 @@ import { labelHref } from '../lib/label-url.js';
 interface Props {
   data: CollectionEntry<'posts'>['data'];
   href?: string;
+  compact?: boolean;
 }
 
-const { data, href } = Astro.props;
+const { data, href, compact = false } = Astro.props;
+const Title = compact ? 'span' : href ? 'h2' : 'h1';
 ---
 
-<time datetime={data.date}>{data.date}</time>
-{href ? <h2><a href={href}>{data.title}</a></h2> : <h1>{data.title}</h1>}
-{data.description && <p>{data.description}</p>}
-{data.categories.length > 0 && (
-  <p>카테고리: {data.categories.map((category, index) => (
-    <>{index > 0 && ', '}<a href={labelHref('categories', category)}>{category}</a></>
-  ))}</p>
-)}
-{data.tags.length > 0 && (
-  <p>태그: {data.tags.map((tag, index) => (
-    <>{index > 0 && ', '}<a href={labelHref('tags', tag)} rel="tag">{tag}</a></>
-  ))}</p>
+<time datetime={data.date}>{data.date}</time>{compact && ' '}
+<Title>{href ? <a href={href}>{data.title}</a> : data.title}</Title>
+{!compact && (
+  <>
+    {data.description && <p>{data.description}</p>}
+    {data.categories.length > 0 && (
+      <p>카테고리: {data.categories.map((category, index) => (
+        <>{index > 0 && ', '}<a href={labelHref('categories', category)}>{category}</a></>
+      ))}</p>
+    )}
+    {data.tags.length > 0 && (
+      <p>태그: {data.tags.map((tag, index) => (
+        <>{index > 0 && ', '}<a href={labelHref('tags', tag)} rel="tag">{tag}</a></>
+      ))}</p>
+    )}
+  </>
 )}

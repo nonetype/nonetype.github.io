@@ -89,6 +89,7 @@ author: "김하늘"
     `:root` 변수를 수정하세요. 모든 페이지의 메타데이터와 사이트 머리글은
     [src/layouts/Layout.astro](src/layouts/Layout.astro)에서 출력합니다.
 -   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
+    날짜와 제목만 표시하려면 아카이브처럼 `compact`를 함께 넘기세요.
     이전·다음 페이지 링크가 필요하면 [Pagination.astro](src/components/Pagination.astro)에
     `paginate()`가 만든 `page`를 넘기세요.
     목록과 본문에 공통으로 표시하는 발행일, 제목, 요약, 태그와 카테고리 링크는

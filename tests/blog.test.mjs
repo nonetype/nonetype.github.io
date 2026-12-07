@@ -126,6 +126,7 @@ author: " 김하늘 "
     assert.match(archive, /<time datetime="2025-02-01">2025-02-01<\/time>/);
     assert.match(archive, /href="\/posts\/revised\/"[^>]*>최근에 수정한 글<\/a>/);
     assert.doesNotMatch(archive, /비공개 글|아직 공개한 글이 없습니다|aria-label="글 목록 페이지"/);
+    assert.doesNotMatch(archive, /최신 글 요약|카테고리: |rel="tag"/);
     const outline = [...archive.matchAll(/<h[23]\b[^>]*>([^<]+)<\/h[23]>|href="(\/posts\/[^"]+\/)"/g)]
       .map(([, heading, href]) => heading ?? href);
     assert.deepEqual(outline, [
