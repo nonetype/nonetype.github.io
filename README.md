@@ -58,6 +58,9 @@ author: "김하늘"
 위 글의 주소는 `/posts/my-note/`입니다. 하위 폴더도 주소에 포함됩니다.
 제목을 바꿔도 파일 경로를 유지하면 주소는 그대로입니다. 예시 글은 삭제해도 됩니다.
 
+머리글의 **아카이브**(`/archive/`)에서 모든 공개 글을 발행 연도와 월별로 볼 수 있습니다.
+각 달에는 최근에 발행한 글부터 나오며, 제목을 누르면 본문으로 이동합니다.
+
 머리글의 **태그 목록**(`/tags/`)과 **카테고리 목록**(`/categories/`)에는 공개 글에 쓰인
 이름과 글 수가 나옵니다. 예를 들어 `/tags/Markdown/`은 `Markdown` 태그의 글을,
 `/categories/블로그/`는 `블로그` 카테고리의 글을 보여 줍니다. 카테고리가 여러 개인 글은
@@ -86,6 +89,7 @@ author: "김하늘"
     `:root` 변수를 수정하세요. 모든 페이지의 메타데이터와 사이트 머리글은
     [src/layouts/Layout.astro](src/layouts/Layout.astro)에서 출력합니다.
 -   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
+    날짜와 제목만 표시하려면 아카이브처럼 `compact`를 함께 넘기세요.
     이전·다음 페이지 링크가 필요하면 [Pagination.astro](src/components/Pagination.astro)에
     `paginate()`가 만든 `page`를 넘기세요.
     목록과 본문에 공통으로 표시하는 발행일, 제목, 요약, 태그와 카테고리 링크는
@@ -106,7 +110,8 @@ npm run build
 npm run preview
 ```
 
-`npm test`는 임시 설정과 글로 메타데이터, 소셜 링크, 페이지 분할, 본문 렌더링, 태그와 카테고리 탐색, 초안 제외를 검사합니다.
+`npm test`는 임시 설정과 글로 메타데이터, 소셜 링크, 페이지 분할, 본문 렌더링,
+연월별 아카이브, 태그와 카테고리 탐색, 초안 제외를 검사합니다.
 잘못된 frontmatter에서 빌드가 실패하는지도 확인합니다. 실제 글은 수정하지 않습니다. `npm run preview`는 배포할 `dist/`를 로컬에서 보여 줍니다.
 
 ## GitHub Pages로 전환하기

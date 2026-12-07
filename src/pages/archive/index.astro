@@ -1,0 +1,27 @@
+---
+import PostList from '../../components/PostList.astro';
+import Layout from '../../layouts/Layout.astro';
+import { getPublishedPosts } from '../../lib/posts';
+
+const byYear = Map.groupBy(await getPublishedPosts(), ({ data }) => data.date.slice(0, 4));
+const archive = Array.from(byYear, ([year, posts]) => ({
+  year,
+  months: Map.groupBy(posts, ({ data }) => Number(data.date.slice(5, 7))),
+}));
+---
+
+<Layout title="아카이브">
+  <h1>아카이브</h1>
+  {archive.length === 0 && <p>아직 공개한 글이 없습니다.</p>}
+  {archive.map(({ year, months }) => (
+    <section>
+      <h2>{year}년</h2>
+      {Array.from(months, ([month, posts]) => (
+        <section>
+          <h3>{month}월</h3>
+          <PostList posts={posts} compact />
+        </section>
+      ))}
+    </section>
+  ))}
+</Layout>
