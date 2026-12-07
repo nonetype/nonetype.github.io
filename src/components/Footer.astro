@@ -1,0 +1,11 @@
+---
+import { site } from '../site';
+---
+
+{site.socialLinks.length > 0 && (
+  <footer>
+    <nav aria-label="소셜 링크">
+      {site.socialLinks.map(({ label, href }) => <a href={href} rel="me">{label}</a>)}
+    </nav>
+  </footer>
+)}

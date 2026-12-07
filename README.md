@@ -122,7 +122,7 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 | `description` | 글 목록에 표시할 소개. 설명이 없는 글의 기본 메타 설명으로도 사용합니다. |
 | `lang` | HTML 문서의 언어 태그. 예: `ko` |
 | `url` | `https://`를 포함한 배포 주소. Astro가 각 페이지의 대표 URL(`canonical`)을 만들 때 사용합니다. |
-| `author` | 글에 `author`를 지정하지 않았을 때와 글 목록에서 사용할 기본 작성자 이름 |
+| `author` | 사이드바에 표시할 작성자 이름. 페이지 메타데이터의 기본 작성자 이름으로도 사용합니다. |
 | `socialLinks` | 페이지 하단에 표시할 링크 배열. 항목마다 `label`에 표시 이름, `href`에 프로필 URL을 적으세요. 빈 배열이면 표시하지 않습니다. |
 | `pageSize` | 목록 한 페이지에 표시할 글 수. 양의 정수를 사용하세요. |
 
@@ -133,9 +133,14 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 디자인 토큰을 수정하세요. `--accent`는 링크 색을, `--font-size-body`는 본문 글자 크기를
 정합니다. `--space-lg`를 바꾸면 페이지 좌우 여백과 메뉴 간격이 함께 바뀝니다.
 `--border-width`는 구분선과 표 테두리의 두께를, `--content-width`는 본문 최대 너비를 정합니다.
+넓은 화면에서 사이드바 너비를 바꾸려면 `--sidebar-width`를 조정하세요.
 
--   모든 페이지의 메타데이터와 사이트 머리글은
-    [src/layouts/Layout.astro](src/layouts/Layout.astro)에서 출력합니다.
+-   [Layout.astro](src/layouts/Layout.astro)에서 모든 페이지의 메타데이터와 본문 배치를 관리합니다.
+    머리글은 [Header.astro](src/components/Header.astro)에서, 주 메뉴의 링크는
+    [Navigation.astro](src/components/Navigation.astro)에서 바꾸세요.
+    [Sidebar.astro](src/components/Sidebar.astro)는 작성자 소개 링크를 넓은 화면에서는 본문 오른쪽에,
+    좁은 화면에서는 본문 아래에 표시합니다. [Footer.astro](src/components/Footer.astro)는
+    `socialLinks`가 비어 있으면 푸터를 출력하지 않습니다.
 -   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
     날짜와 제목만 표시하려면 아카이브처럼 `compact`를 함께 넘기세요.
     이전·다음 페이지 링크가 필요하면 [Pagination.astro](src/components/Pagination.astro)에
