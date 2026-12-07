@@ -46,6 +46,9 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.match(empty, /아직 공개한 글이 없습니다\./);
   assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|비공개 글/);
   await assert.rejects(html('posts/private/index.html'), { code: 'ENOENT' });
+  const emptyArchive = await html('archive/index.html');
+  assert.match(emptyArchive, /아직 공개한 글이 없습니다\./);
+  assert.doesNotMatch(emptyArchive, /<h[23]\b|href="\/posts\//);
   const emptyTags = await html('tags/index.html');
   assert.match(emptyTags, /태그가 없습니다/);
   assert.doesNotMatch(emptyTags, /초안전용|Markdown/);
@@ -66,7 +69,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     pageSize: 1,
   });
   await writeFile(path.join(posts, 'revised.md'),
-    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n');
+    '---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n');
   rebuild();
   const single = await html('index.html');
   assert.match(single, /href="\/posts\/revised\/"/);
@@ -74,6 +77,8 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
 
   await writeFile(path.join(posts, 'old.md'),
     '---\ntitle: 이전 글\ndate: 2026-01-01\n---\n이전 글입니다.\n');
+  await writeFile(path.join(posts, 'winter-note.md'),
+    '---\ntitle: 한겨울 기록\ndate: 2025-02-28\n---\n');
   await writeFile(path.join(posts, 'notes/recent.md'),
     `---
 title: 최신 글
@@ -90,7 +95,8 @@ author: " 김하늘 "
 
   const home = await html('index.html');
   const second = await html('2/index.html');
-  const last = await html('3/index.html');
+  const third = await html('3/index.html');
+  const last = await html('4/index.html');
   assert.match(last, /href="\/posts\/revised\/"/, 'an update must not reorder published posts');
   assert.match(home, /<h2>\s*<a href="\/posts\/notes\/recent\/">최신 글<\/a>\s*<\/h2>/);
   assert.doesNotMatch(home, /이전 글|비공개 글/);
@@ -98,20 +104,35 @@ author: " 김하늘 "
   assert.doesNotMatch(second, /최신 글|비공개 글/);
 
   await t.test('shows page numbers and links only to adjacent pages', () => {
-    for (const [index, page] of [home, second, last].entries()) {
+    for (const [index, page] of [home, second, third, last].entries()) {
       assert.match(page, /aria-label="글 목록 페이지"/);
-      assert.ok(page.includes(`${index + 1} / 3`));
+      assert.ok(page.includes(`${index + 1} / 4`));
     }
     assert.doesNotMatch(home, /rel="prev"/);
     assert.match(home, /href="\/2\/" rel="next">다음 페이지/);
     assert.match(second, /href="\/" rel="prev">이전 페이지/);
     assert.match(second, /href="\/3\/" rel="next">다음 페이지/);
-    assert.match(last, /href="\/2\/" rel="prev">이전 페이지/);
+    assert.match(last, /href="\/3\/" rel="prev">이전 페이지/);
     assert.doesNotMatch(last, /rel="next"/);
   });
   const article = await html('posts/notes/recent/index.html');
   assert.match(article, /<h1>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
+
+  await t.test('archives all published posts by publication year and month on one page', async () => {
+    assert.match(home, /href="\/archive\/"[^>]*>아카이브<\/a>/);
+    const archive = await html('archive/index.html');
+    assert.match(archive, /<h1\b[^>]*>아카이브<\/h1>/);
+    assert.match(archive, /<time datetime="2025-02-01">2025-02-01<\/time>/);
+    assert.match(archive, /href="\/posts\/revised\/"[^>]*>최근에 수정한 글<\/a>/);
+    assert.doesNotMatch(archive, /비공개 글|아직 공개한 글이 없습니다|aria-label="글 목록 페이지"/);
+    const outline = [...archive.matchAll(/<h[23]\b[^>]*>([^<]+)<\/h[23]>|href="(\/posts\/[^"]+\/)"/g)]
+      .map(([, heading, href]) => heading ?? href);
+    assert.deepEqual(outline, [
+      '2026년', '2월', '/posts/notes/recent/', '1월', '/posts/old/',
+      '2025년', '2월', '/posts/winter-note/', '/posts/revised/',
+    ]);
+  });
 
   await t.test('links tags to paginated lists of matching published posts', async () => {
     const index = await html('tags/index.html');
