@@ -130,6 +130,10 @@ npm run preview
 빌드한 검색 색인에 한글과 영어 검색어를 입력해 제목과 본문으로 글을 찾을 수 있는지도 확인합니다.
 잘못된 frontmatter에서 빌드가 실패하는지도 확인합니다. 실제 글은 수정하지 않습니다. `npm run preview`는 배포할 `dist/`를 로컬에서 보여 줍니다.
 
+미리보기에서 `/posts/notes/missing-post/`처럼 존재하지 않는 글 주소를 열면 사이트 메뉴와
+홈 링크가 있는 `dist/404.html`이 표시됩니다. 글 주소 끝의 `/`를 생략하면 Astro 미리보기가
+기본 404 화면을 표시합니다.
+
 ## GitHub Pages로 전환하기
 
 [기존 저장소][legacy]의 `master`는 Jekyll로 `gh-pages`를 생성하고

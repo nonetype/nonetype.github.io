@@ -151,11 +151,22 @@ author: " 김하늘 "
     assert.match(about, /href="https:\/\/social\.example\.test\/researcher"[^>]*>연구자 프로필<\/a>/);
   });
 
+  const server = await preview({ root, server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+  t.after(() => server.stop());
+  const origin = server.urls.local[0];
+
+  await t.test('serves a Korean 404 page with the main menu and a link home', async () => {
+    const response = await fetch(new URL('/posts/notes/missing-post/', origin), { redirect: 'manual' });
+    assert.equal(response.status, 404);
+    const page = await response.text();
+    assert.match(page, /<title>404[^<]* \| 테스트 블로그<\/title>/);
+    assert.match(page, /<nav\b[^>]*aria-label="주 메뉴"/);
+    assert.match(page, /<h1\b[^>]*>[^<]*페이지를 찾을 수 없습니다<\/h1>/);
+    assert.match(page, /href="\/"[^>]*>홈으로 돌아가기<\/a>/);
+  });
+
   await t.test('finds published posts by Korean and English words in titles and bodies', async (t) => {
     assert.match(home, /href="\/search\/"[^>]*>[^<]*검색/);
-    const server = await preview({ root, server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
-    t.after(() => server.stop());
-    const origin = server.urls.local[0];
 
     await t.test('serves the script and stylesheet linked from the search page', async () => {
       const response = await fetch(new URL('search/', origin));
