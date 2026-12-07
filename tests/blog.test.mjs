@@ -58,6 +58,20 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.match(emptyCategories, /카테고리가 없습니다/);
   assert.doesNotMatch(emptyCategories, /초안분류|개발 노트/);
 
+  await writeFile(path.join(root, 'src/content/about.md'), `---
+title: 작성자 노트
+description: 연구 활동 소개
+---
+**테스트 작성자**입니다.
+
+## 연구 분야
+
+- 연륜연대학
+
+## 소셜 링크
+
+[연구자 프로필](https://social.example.test/researcher)
+`);
   await configureSite({
     name: '테스트 블로그',
     description: '사이트 기본 설명',
@@ -124,6 +138,19 @@ author: " 김하늘 "
   assert.match(article, /<h1\b[^>]*>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
 
+  await t.test('opens the standalone Markdown profile from the main menu', async () => {
+    for (const page of [home, article]) {
+      assert.match(page, /href="\/about\/"[^>]*>작성자 소개<\/a>/);
+    }
+    const about = await html('about/index.html');
+    assert.match(about, /<title>작성자 노트 \| 테스트 블로그<\/title>/);
+    assert.match(about, /<meta name="description" content="연구 활동 소개">/);
+    assert.match(about, /<h1\b[^>]*>작성자 노트<\/h1>/);
+    assert.match(about, /<strong>테스트 작성자<\/strong>/);
+    assert.match(about, /<li>연륜연대학<\/li>/);
+    assert.match(about, /href="https:\/\/social\.example\.test\/researcher"[^>]*>연구자 프로필<\/a>/);
+  });
+
   await t.test('finds published posts by Korean and English words in titles and bodies', async (t) => {
     assert.match(home, /href="\/search\/"[^>]*>[^<]*검색/);
     const server = await preview({ root, server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
@@ -157,6 +184,7 @@ author: " 김하늘 "
       ['backpressure', [['/posts/old/', '이전 글 Almanac']]],
       ['초안입니다', []],
       ['아카이브', []],
+      ['연륜연대학', []],
       ['요약', []],
     ]) {
       const { results } = await pagefind.search(term);
