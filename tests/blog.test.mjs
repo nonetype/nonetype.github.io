@@ -315,23 +315,27 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     });
 
     await page.goto(new URL('posts/winter-note/', origin).href);
-    await t.test('places the author sidebar beside wide posts and below narrow posts', async () => {
-      const sidebar = page.getByRole('complementary', { name: '작성자 정보' });
-      assert.equal(await sidebar.count(), 1);
-      await page.addStyleTag({ content: ':root { --sidebar-width: 240px; }' });
-      for (const width of [1280, 360]) {
-        await page.setViewportSize({ width, height: 720 });
-        const main = await page.getByRole('main').boundingBox();
-        const aside = await sidebar.boundingBox();
+    await t.test('places the author sidebar beside wide posts and below narrow posts', async (t) => {
+      const bounds = async (view) => {
+        const main = await view.getByRole('main').boundingBox();
+        const aside = await view.getByRole('complementary', { name: '작성자 정보' }).boundingBox();
         assert.ok(main && aside);
-        if (width === 360) {
-          assert.ok(aside.y >= main.y + main.height, 'the post must come before the sidebar');
-        } else {
-          assert.equal(aside.width, 240);
-          assert.ok(aside.x >= main.x + main.width && aside.y < main.y + main.height,
-            'the sidebar must sit to the right of the post');
-        }
-      }
+        return { main, aside };
+      };
+
+      const mobile = await bounds(page);
+      assert.ok(mobile.aside.y >= mobile.main.y + mobile.main.height,
+        'the post must come before the sidebar');
+
+      const desktopPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+      t.after(() => desktopPage.close());
+      await desktopPage.goto(page.url());
+      await desktopPage.addStyleTag({ content: ':root { --sidebar-width: 240px; }' });
+      const desktop = await bounds(desktopPage);
+      assert.equal(desktop.aside.width, 240);
+      assert.ok(desktop.aside.x >= desktop.main.x + desktop.main.width &&
+        desktop.aside.y < desktop.main.y + desktop.main.height,
+        'the sidebar must sit to the right of the post');
     });
 
     await t.test('numbers blank lines and scrolls long lines inside the block', async () => {
@@ -541,6 +545,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
   await t.test('applies site settings to the list and post pages', async () => {
     assert.equal(querySelector(parse(empty), 'footer'), undefined);
+    const linkPair = (link) => [link.attributes.href, textContent(link)];
     for (const [page, pathname] of [
       [home, '/'],
       [second, '/2/'],
@@ -553,8 +558,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.ok(querySelector(document, 'a[href="#main"]') && querySelector(document, 'main#main'));
       const menu = querySelector(document, 'header nav[aria-label="주 메뉴"]');
       assert.ok(menu);
-      assert.deepEqual(querySelectorAll(menu, 'a').map((link) =>
-        [link.attributes.href, textContent(link)]), [
+      assert.deepEqual(querySelectorAll(menu, 'a').map(linkPair), [
         ['/', '테스트 블로그'], ['/tags/', '태그 목록'], ['/categories/', '카테고리 목록'],
         ['/archive/', '아카이브'], ['/search/', '검색'], ['/about/', '작성자 소개'],
       ]);
@@ -563,8 +567,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(textContent(author), '테스트 작성자');
       const social = querySelector(document, 'footer nav[aria-label="소셜 링크"]');
       assert.ok(social);
-      assert.deepEqual(querySelectorAll(social, 'a[rel="me"]').map((link) =>
-        [link.attributes.href, textContent(link)]), [
+      assert.deepEqual(querySelectorAll(social, 'a[rel="me"]').map(linkPair), [
         ['https://code.example.test/me', '코드'], ['https://social.example.test/@writer', '프로필'],
       ]);
     }
