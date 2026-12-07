@@ -212,6 +212,7 @@ author: " 김하늘 "
   const server = await preview({ root, server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
   t.after(() => server.stop());
   const origin = server.urls.local[0];
+  const observationCode = "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };";
 
   await t.test('renders GFM and Markdown elements in a published post', async () => {
     const response = await fetch(new URL('posts/winter-note/', origin));
@@ -239,8 +240,7 @@ author: " 김하늘 "
     assert.deepEqual(labels, ['js', 'plaintext', 'plaintext']);
     const fence = post.match(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/);
     assert.match(fence?.[1] ?? '', /<span\b[^>]*style="[^"]*color:[^"]+"[^>]*>const<\/span>/);
-    assert.equal(fence?.[1].replace(/<[^>]+>/g, '').trim(),
-      "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };");
+    assert.equal(fence?.[1].replace(/<[^>]+>/g, '').trim(), observationCode);
   });
 
   await t.test('renders Markdown in Chromium', {
@@ -273,7 +273,7 @@ author: " 김하늘 "
     await t.test('copies only the chosen block with its original spacing', async () => {
       const buttons = page.getByRole('button', { name: /복사/ });
       const snippets = [
-        "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };",
+        observationCode,
         '  북쪽 <능선> & 계곡\n\n    14 cm\n',
         '능선 관측 종료',
       ];
