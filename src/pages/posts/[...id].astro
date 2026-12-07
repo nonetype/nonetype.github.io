@@ -19,6 +19,9 @@ export const getStaticPaths = (async () => {
 const { post, relatedPosts } = Astro.props;
 const { Content, headings } = await render(post);
 const outline = buildPostOutline(headings);
+const wordsPerMinute = 200;
+const wordCount = post.body?.match(/\S+/g)?.length ?? 0;
+const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
 ---
 
 <Layout
@@ -28,7 +31,7 @@ const outline = buildPostOutline(headings);
 >
   <article>
     <header>
-      <PostSummary data={post.data} indexTitle />
+      <PostSummary data={post.data} readingMinutes={readingMinutes} />
     </header>
     {outline.length > 0 && (
       <nav class="post-outline" aria-label="목차">

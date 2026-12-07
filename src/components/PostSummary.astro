@@ -2,24 +2,30 @@
 import type { CollectionEntry } from 'astro:content';
 import { labelHref } from '../lib/label-url.js';
 
-interface Props {
-  data: CollectionEntry<'posts'>['data'];
-  href?: string;
-  compact?: boolean;
-  indexTitle?: boolean;
-}
+type Props = { data: CollectionEntry<'posts'>['data'] } & (
+  | { href: string; compact?: boolean; readingMinutes?: never }
+  | { href?: never; compact?: never; readingMinutes: number }
+);
 
-const { data, href, compact = false, indexTitle = false } = Astro.props;
-const Title = compact ? 'span' : href ? 'h2' : 'h1';
+const { data, href, compact = false, readingMinutes } = Astro.props;
+const isDetail = href === undefined;
+const Title = isDetail ? 'h1' : compact ? 'span' : 'h2';
 ---
 
-<time datetime={data.date}>{data.date}</time>{compact && ' '}
+{!isDetail && <time datetime={data.date}>{data.date}</time>}{compact && ' '}
 <Title
-  data-pagefind-body={indexTitle ? '' : undefined}
-  data-pagefind-meta={indexTitle ? 'title' : undefined}
+  data-pagefind-body={isDetail ? '' : undefined}
+  data-pagefind-meta={isDetail ? 'title' : undefined}
 >
-  {href ? <a href={href}>{data.title}</a> : data.title}
+  {isDetail ? data.title : <a href={href}>{data.title}</a>}
 </Title>
+{isDetail && (
+  <p class="post-timing">
+    <span>발행일: <time datetime={data.date}>{data.date}</time></span>
+    {data.updated && <span>수정일: <time datetime={data.updated}>{data.updated}</time></span>}
+    <span>읽기 소요 시간: 약 {readingMinutes}분</span>
+  </p>
+)}
 {!compact && (
   <>
     {data.description && <p>{data.description}</p>}
