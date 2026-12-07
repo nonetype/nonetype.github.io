@@ -78,7 +78,9 @@ author: "김하늘"
 -   색과 글꼴, 본문 너비는 [src/styles/theme.css](src/styles/theme.css)의
     `:root` 변수를 수정하세요. 모든 페이지의 메타데이터와 사이트 머리글은
     [src/layouts/Layout.astro](src/layouts/Layout.astro)에서 출력합니다.
--   글 목록과 이전·다음 페이지 링크는 [PostList.astro](src/components/PostList.astro)에서 바꾸세요.
+-   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
+    이전·다음 페이지 링크가 필요하면 [Pagination.astro](src/components/Pagination.astro)에
+    `paginate()`가 만든 `page`를 넘기세요.
     목록과 본문에 공통으로 표시하는 발행일, 제목, 요약은
     [PostSummary.astro](src/components/PostSummary.astro)에서 바꾸세요.
 -   주소별 페이지 구성과 Markdown 본문 렌더링은 [src/pages/](src/pages/)에 있습니다.

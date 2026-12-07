@@ -1,27 +1,19 @@
 ---
-import type { Page } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import PostSummary from './PostSummary.astro';
 
 interface Props {
-  page: Page<CollectionEntry<'posts'>>;
+  posts: ReadonlyArray<CollectionEntry<'posts'>>;
 }
 
-const { page } = Astro.props;
+const { posts } = Astro.props;
 ---
 
-{page.total === 0 && <p>아직 공개한 글이 없습니다.</p>}
+{posts.length === 0 && <p>아직 공개한 글이 없습니다.</p>}
 <ul class="post-list">
-  {page.data.map(({ id, data }) => (
+  {posts.map(({ id, data }) => (
     <li>
       <PostSummary data={data} href={`/posts/${id}/`} />
     </li>
   ))}
 </ul>
-{page.lastPage > 1 && (
-  <nav aria-label="글 목록 페이지">
-    {page.url.prev && <a href={page.url.prev} rel="prev">이전 페이지</a>}
-    <span>{page.currentPage} / {page.lastPage}</span>
-    {page.url.next && <a href={page.url.next} rel="next">다음 페이지</a>}
-  </nav>
-)}
