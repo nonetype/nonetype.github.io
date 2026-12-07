@@ -127,8 +127,26 @@ author: " 김하늘 "
     assert.match(home, /href="\/search\/"[^>]*>[^<]*검색/);
     const server = await preview({ root, server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
     t.after(() => server.stop());
+    const origin = server.urls.local[0];
+
+    await t.test('serves the script and stylesheet linked from the search page', async () => {
+      const response = await fetch(new URL('search/', origin));
+      assert.equal(response.status, 200);
+      const page = await response.text();
+      for (const [tag, type] of [
+        [/<script\b[^>]*\bsrc="(\/pagefind\/[^"]+)"/, /javascript/],
+        [/<link\b(?=[^>]*\brel="stylesheet")[^>]*\bhref="(\/pagefind\/[^"]+)"/, /text\/css/],
+      ]) {
+        const asset = page.match(tag)?.[1];
+        assert.ok(asset, `search page must link a ${type} asset`);
+        const resource = await fetch(new URL(asset, origin));
+        assert.equal(resource.status, 200, asset);
+        assert.match(resource.headers.get('content-type') ?? '', type, asset);
+      }
+    });
+
     const pagefind = await import(pathToFileURL(path.join(root, 'dist/pagefind/pagefind.js')));
-    await pagefind.options({ basePath: new URL('pagefind/', server.urls.local[0]).href, baseUrl: '/' });
+    await pagefind.options({ basePath: new URL('pagefind/', origin).href, baseUrl: '/' });
 
     for (const [term, expected] of [
       ['한겨울', [['/posts/winter-note/', '한겨울 기록']]],

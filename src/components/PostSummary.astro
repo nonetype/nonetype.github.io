@@ -6,14 +6,18 @@ interface Props {
   data: CollectionEntry<'posts'>['data'];
   href?: string;
   compact?: boolean;
+  indexTitle?: boolean;
 }
 
-const { data, href, compact = false } = Astro.props;
+const { data, href, compact = false, indexTitle = false } = Astro.props;
 const Title = compact ? 'span' : href ? 'h2' : 'h1';
 ---
 
 <time datetime={data.date}>{data.date}</time>{compact && ' '}
-<Title data-pagefind-body={Title === 'h1' ? '' : undefined}>
+<Title
+  data-pagefind-body={indexTitle ? '' : undefined}
+  data-pagefind-meta={indexTitle ? 'title' : undefined}
+>
   {href ? <a href={href}>{data.title}</a> : data.title}
 </Title>
 {!compact && (
