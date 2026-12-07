@@ -1,10 +1,10 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { getPostsByTag } from '../../lib/posts';
-import { tagHref } from '../../lib/tag-url.js';
+import { labelHref } from '../../lib/label-url.js';
+import { getPostsByLabel } from '../../lib/posts';
 import { site } from '../../site';
 
-const tags = [...await getPostsByTag()].sort(([a], [b]) => a.localeCompare(b, site.lang));
+const tags = [...await getPostsByLabel('tags')].sort(([a], [b]) => a.localeCompare(b, site.lang));
 ---
 
 <Layout title="태그 목록">
@@ -12,7 +12,7 @@ const tags = [...await getPostsByTag()].sort(([a], [b]) => a.localeCompare(b, si
   {tags.length === 0 ? <p>아직 공개한 글에 태그가 없습니다.</p> : (
     <ul>
       {tags.map(([tag, posts]) => (
-        <li><a href={tagHref(tag)}>{tag}</a> · 글 {posts.length}개</li>
+        <li><a href={labelHref('tags', tag)}>{tag}</a> · 글 {posts.length}개</li>
       ))}
     </ul>
   )}

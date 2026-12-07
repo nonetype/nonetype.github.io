@@ -1,0 +1,20 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { labelHref } from '../../lib/label-url.js';
+import { getPostsByLabel } from '../../lib/posts';
+import { site } from '../../site';
+
+const categories = [...await getPostsByLabel('categories')]
+  .sort(([a], [b]) => a.localeCompare(b, site.lang));
+---
+
+<Layout title="카테고리 목록">
+  <h1>카테고리 목록</h1>
+  {categories.length === 0 ? <p>아직 공개한 글에 카테고리가 없습니다.</p> : (
+    <ul>
+      {categories.map(([category, posts]) => (
+        <li><a href={labelHref('categories', category)}>{category}</a> · 글 {posts.length}개</li>
+      ))}
+    </ul>
+  )}
+</Layout>

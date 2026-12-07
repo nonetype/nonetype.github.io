@@ -1,0 +1,28 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Pagination from '../../../components/Pagination.astro';
+import PostList from '../../../components/PostList.astro';
+import Layout from '../../../layouts/Layout.astro';
+import { labelSegment } from '../../../lib/label-url.js';
+import { getPostsByLabel } from '../../../lib/posts';
+import { site } from '../../../site';
+
+export const getStaticPaths = (async ({ paginate }) => {
+  const byCategory = await getPostsByLabel('categories');
+  return [...byCategory].flatMap(([category, posts]) => paginate(posts, {
+    params: { category: labelSegment(category) },
+    props: { category },
+    pageSize: site.pageSize,
+  }));
+}) satisfies GetStaticPaths;
+
+const { category, page } = Astro.props;
+const heading = `카테고리: ${category}`;
+const title = page.currentPage === 1 ? heading : `${heading} · ${page.currentPage}페이지`;
+---
+
+<Layout title={title}>
+  <h1>{heading}</h1>
+  <PostList posts={page.data} />
+  <Pagination page={page} />
+</Layout>
