@@ -7,18 +7,21 @@ export async function getPublishedPosts() {
   );
 }
 
-export async function getPostsByTag() {
+export type PostLabelField = 'tags' | 'categories';
+
+/** Groups published posts by label, preserving publication order in each group. */
+export async function getPostsByLabel(field: PostLabelField) {
   const posts = await getPublishedPosts();
-  const byTag = new Map<string, typeof posts>();
+  const byLabel = new Map<string, typeof posts>();
   for (const post of posts) {
-    for (const tag of post.data.tags) {
-      const group = byTag.get(tag);
+    for (const label of post.data[field]) {
+      const group = byLabel.get(label);
       if (group) {
         group.push(post);
       } else {
-        byTag.set(tag, [post]);
+        byLabel.set(label, [post]);
       }
     }
   }
-  return byTag;
+  return byLabel;
 }

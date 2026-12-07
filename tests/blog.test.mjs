@@ -39,7 +39,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     }
   `);
   await writeFile(path.join(posts, 'private.md'),
-    '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ndraft: true\n---\n초안입니다.\n');
+    '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다.\n');
   rebuild();
   const empty = await html('index.html');
   assert.match(empty, /<main\b/);
@@ -49,6 +49,9 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const emptyTags = await html('tags/index.html');
   assert.match(emptyTags, /태그가 없습니다/);
   assert.doesNotMatch(emptyTags, /초안전용|Markdown/);
+  const emptyCategories = await html('categories/index.html');
+  assert.match(emptyCategories, /카테고리가 없습니다/);
+  assert.doesNotMatch(emptyCategories, /초안분류|개발 노트/);
 
   await configureSite({
     name: '테스트 블로그',
@@ -63,7 +66,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     pageSize: 1,
   });
   await writeFile(path.join(posts, 'revised.md'),
-    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\n---\n');
+    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n');
   rebuild();
   const single = await html('index.html');
   assert.match(single, /href="\/posts\/revised\/"/);
@@ -77,7 +80,7 @@ title: 최신 글
 date: "2026-02-01"
 description: 최신 글 요약
 tags: [" Markdown ", Astro, astro]
-categories: [" 개발 노트 "]
+categories: [" 개발 노트 ", Dev]
 updated: 2026-02-10
 author: " 김하늘 "
 ---
@@ -149,11 +152,44 @@ author: " 김하늘 "
     assert.match(await html(`${lowerCaseHref.slice(1)}2/index.html`), /href="\/posts\/revised\/"/);
   });
 
+  await t.test('links categories to matching published posts in publication order', async () => {
+    const index = await html('categories/index.html');
+    const revised = await html('posts/revised/index.html');
+    assert.match(home, /href="\/categories\/">카테고리 목록</);
+    assert.match(index, /개발 노트<\/a>[^<]*\b2개/);
+    assert.doesNotMatch(index, /초안분류/);
+    await assert.rejects(html('categories/초안분류/index.html'), { code: 'ENOENT' });
+
+    const links = [...index.matchAll(/<a href="(\/categories\/[^"]+\/)"[^>]*>([^<]+)<\/a>/g)];
+    assert.deepEqual(links.map(([, , name]) => name), ['개발 노트', '문서/기록', 'dev', 'Dev']);
+    const postLinks = (page) => [...page.matchAll(/href="(\/posts\/[^"]+\/)"/g)].map(([, href]) => href);
+    for (const [, href, name] of links) {
+      const pathname = decodeURIComponent(href);
+      assert.match(pathname, /^\/categories\/[^/?#]+\/$/);
+      const page = await html(`${pathname.slice(1)}index.html`);
+      assert.ok(page.includes(`<h1>카테고리: ${name}</h1>`), href);
+      const onRecent = name === '개발 노트' || name === 'Dev';
+      assert.deepEqual(postLinks(page), [onRecent ? '/posts/notes/recent/' : '/posts/revised/']);
+      assert.ok((onRecent ? article : revised).includes(`href="${href}"`), href);
+
+      if (name === '개발 노트') {
+        assert.ok(home.includes(`href="${href}"`), href);
+        assert.equal(decodeURIComponent(page.match(/href="([^"]+)" rel="next"/)?.[1] ?? ''), `${pathname}2/`);
+        const next = await html(`${pathname.slice(1)}2/index.html`);
+        assert.deepEqual(postLinks(next), ['/posts/revised/']);
+        assert.equal(decodeURIComponent(next.match(/href="([^"]+)" rel="prev"/)?.[1] ?? ''), pathname);
+        assert.doesNotMatch(next, /rel="next"/);
+      } else {
+        assert.doesNotMatch(page, /rel="next"/);
+      }
+    }
+  });
+
   await t.test('reads optional frontmatter and keeps legacy posts valid', async () => {
     const entries = JSON.parse(await readFile(path.join(root, 'dist/frontmatter.json'), 'utf8'));
     const recent = entries['notes/recent'];
     assert.deepEqual(recent.tags, ['Markdown', 'Astro', 'astro']);
-    assert.deepEqual(recent.categories, ['개발 노트']);
+    assert.deepEqual(recent.categories, ['개발 노트', 'Dev']);
     assert.equal(recent.updated, '2026-02-10');
     assert.equal(recent.author, '김하늘');
     assert.deepEqual(entries.old.tags, []);

@@ -3,14 +3,14 @@ import type { GetStaticPaths } from 'astro';
 import Pagination from '../../../components/Pagination.astro';
 import PostList from '../../../components/PostList.astro';
 import Layout from '../../../layouts/Layout.astro';
-import { getPostsByTag } from '../../../lib/posts';
-import { tagSegment } from '../../../lib/tag-url.js';
+import { labelSegment } from '../../../lib/label-url.js';
+import { getPostsByLabel } from '../../../lib/posts';
 import { site } from '../../../site';
 
 export const getStaticPaths = (async ({ paginate }) => {
-  const byTag = await getPostsByTag();
+  const byTag = await getPostsByLabel('tags');
   return [...byTag].flatMap(([tag, posts]) => paginate(posts, {
-    params: { tag: tagSegment(tag) },
+    params: { tag: labelSegment(tag) },
     props: { tag },
     pageSize: site.pageSize,
   }));
