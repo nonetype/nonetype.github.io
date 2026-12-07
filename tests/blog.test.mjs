@@ -131,6 +131,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
 ## main
 
+## Site sidebar label
+
 ## 🧭
 
 ~~~md
@@ -215,7 +217,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       return [level, textContent(link).trim()];
     });
     assert.deepEqual(outline, [
-      [1, '준비와 설치'], [2, '세부 설정'], [3, '확인'], [2, '세부 설정'], [1, 'main'], [1, '🧭'],
+      [1, '준비와 설치'], [2, '세부 설정'], [3, '확인'], [2, '세부 설정'],
+      [1, 'main'], [1, 'Site sidebar label'], [1, '🧭'],
     ]);
 
     const targets = querySelectorAll(page, '[id]');
@@ -312,6 +315,25 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     });
 
     await page.goto(new URL('posts/winter-note/', origin).href);
+    await t.test('places the author sidebar beside wide posts and below narrow posts', async () => {
+      const sidebar = page.getByRole('complementary', { name: '작성자 정보' });
+      assert.equal(await sidebar.count(), 1);
+      await page.addStyleTag({ content: ':root { --sidebar-width: 240px; }' });
+      for (const width of [1280, 360]) {
+        await page.setViewportSize({ width, height: 720 });
+        const main = await page.getByRole('main').boundingBox();
+        const aside = await sidebar.boundingBox();
+        assert.ok(main && aside);
+        if (width === 360) {
+          assert.ok(aside.y >= main.y + main.height, 'the post must come before the sidebar');
+        } else {
+          assert.equal(aside.width, 240);
+          assert.ok(aside.x >= main.x + main.width && aside.y < main.y + main.height,
+            'the sidebar must sit to the right of the post');
+        }
+      }
+    });
+
     await t.test('numbers blank lines and scrolls long lines inside the block', async () => {
       const session = await page.context().newCDPSession(page);
       const { documents: [{ layout }], strings } = await session.send('DOMSnapshot.captureSnapshot', {
@@ -518,7 +540,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   });
 
   await t.test('applies site settings to the list and post pages', async () => {
-    assert.doesNotMatch(empty, /aria-label="소셜 링크"/);
+    assert.equal(querySelector(parse(empty), 'footer'), undefined);
     for (const [page, pathname] of [
       [home, '/'],
       [second, '/2/'],
@@ -527,9 +549,24 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const canonical = `https://blog.example.test${pathname}`;
       assert.ok(page.includes(`<link rel="canonical" href="${canonical}">`), canonical);
       assert.match(page, /<html lang="ko-KR">/);
-      assert.match(page, /<a href="\/">테스트 블로그<\/a>/);
-      assert.match(page, /href="https:\/\/code\.example\.test\/me"[^>]*>코드<\/a>/);
-      assert.match(page, /href="https:\/\/social\.example\.test\/@writer"[^>]*>프로필<\/a>/);
+      const document = parse(page);
+      assert.ok(querySelector(document, 'a[href="#main"]') && querySelector(document, 'main#main'));
+      const menu = querySelector(document, 'header nav[aria-label="주 메뉴"]');
+      assert.ok(menu);
+      assert.deepEqual(querySelectorAll(menu, 'a').map((link) =>
+        [link.attributes.href, textContent(link)]), [
+        ['/', '테스트 블로그'], ['/tags/', '태그 목록'], ['/categories/', '카테고리 목록'],
+        ['/archive/', '아카이브'], ['/search/', '검색'], ['/about/', '작성자 소개'],
+      ]);
+      const author = querySelector(document, 'aside a[href="/about/"]');
+      assert.ok(author);
+      assert.equal(textContent(author), '테스트 작성자');
+      const social = querySelector(document, 'footer nav[aria-label="소셜 링크"]');
+      assert.ok(social);
+      assert.deepEqual(querySelectorAll(social, 'a[rel="me"]').map((link) =>
+        [link.attributes.href, textContent(link)]), [
+        ['https://code.example.test/me', '코드'], ['https://social.example.test/@writer', '프로필'],
+      ]);
     }
     assert.match(home, /<title>글 목록 \| 테스트 블로그<\/title>/);
     assert.match(home, /<p>사이트 기본 설명<\/p>/);

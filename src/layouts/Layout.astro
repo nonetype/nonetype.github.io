@@ -1,4 +1,7 @@
 ---
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import Sidebar from '../components/Sidebar.astro';
 import { site } from '../site';
 import '../styles/theme.css';
 
@@ -23,24 +26,12 @@ const { title, description = site.description, author = site.author } = Astro.pr
   </head>
   <body>
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>
-    <header class="site-header">
-      <nav aria-label="주 메뉴">
-        <a href="/">{site.name}</a>
-        <a href="/tags/">태그 목록</a>
-        <a href="/categories/">카테고리 목록</a>
-        <a href="/archive/">아카이브</a>
-        <a href="/search/">검색</a>
-        <a href="/about/">작성자 소개</a>
-      </nav>
-    </header>
-    <main id="main"><slot /></main>
-    {site.socialLinks.length > 0 && (
-      <footer>
-        <nav aria-label="소셜 링크">
-          {site.socialLinks.map(({ label, href }) => <a href={href} rel="me">{label}</a>)}
-        </nav>
-      </footer>
-    )}
+    <Header />
+    <div class="site-content">
+      <main id="main"><slot /></main>
+      <Sidebar />
+    </div>
+    <Footer />
     <script>
       if (typeof navigator.clipboard?.writeText === 'function') {
         for (const block of document.querySelectorAll('figure.code-block')) {
