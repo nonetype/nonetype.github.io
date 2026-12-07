@@ -1,5 +1,6 @@
 ---
 import type { GetStaticPaths } from 'astro';
+import Pagination from '../components/Pagination.astro';
 import PostList from '../components/PostList.astro';
 import Layout from '../layouts/Layout.astro';
 import { getPublishedPosts } from '../lib/posts';
@@ -16,5 +17,6 @@ const title = page.currentPage === 1 ? '글 목록' : `글 목록 · ${page.curr
 <Layout title={title}>
   <h1>글 목록</h1>
   <p>{site.description}</p>
-  <PostList page={page} />
+  <PostList posts={page.data} />
+  <Pagination page={page} />
 </Layout>
