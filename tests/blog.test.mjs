@@ -6,10 +6,12 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { preview } from 'astro';
 import astro from 'astro/package.json' with { type: 'json' };
+import { chromium } from 'playwright-core';
 import { parse } from 'ultrahtml';
 import { querySelector, querySelectorAll } from 'ultrahtml/selector';
 import { site } from '../src/site.ts';
 
+const textContent = (node) => node.children?.map(textContent).join('') ?? node.value;
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = fileURLToPath(new URL(astro.bin.astro, import.meta.resolve('astro/package.json')));
 
@@ -69,6 +71,10 @@ description: 연구 활동 소개
 ## 연구 분야
 
 - 연륜연대학
+
+~~~math
+a + b
+~~~
 
 ## 소셜 링크
 
@@ -160,13 +166,12 @@ author: " 김하늘 "
     const contents = querySelector(page, 'nav[aria-label="목차"]');
     assert.ok(contents, 'a post with headings must show a table of contents');
     const links = querySelectorAll(contents, 'a');
-    const text = (node) => node.children?.map(text).join('') ?? node.value;
     const outline = links.map((link) => {
       let level = 0;
       for (let node = link.parent; node !== contents; node = node.parent) {
         if (node.name === 'li') level++;
       }
-      return [level, text(link).trim()];
+      return [level, textContent(link).trim()];
     });
     assert.deepEqual(outline, [
       [1, '준비와 설치'], [2, '세부 설정'], [3, '확인'], [2, '세부 설정'], [1, 'main'], [1, '🧭'],
@@ -199,6 +204,7 @@ author: " 김하늘 "
     assert.match(about, /<h1\b[^>]*>작성자 노트<\/h1>/);
     assert.match(about, /<strong>테스트 작성자<\/strong>/);
     assert.match(about, /<li>연륜연대학<\/li>/);
+    assert.deepEqual(querySelectorAll(parse(about), 'figcaption').map(textContent), ['plaintext']);
     assert.doesNotMatch(about, /목차|href="#연구-분야"/);
     assert.match(about, /href="https:\/\/social\.example\.test\/researcher"[^>]*>연구자 프로필<\/a>/);
   });
@@ -206,6 +212,7 @@ author: " 김하늘 "
   const server = await preview({ root, server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
   t.after(() => server.stop());
   const origin = server.urls.local[0];
+  const observationCode = "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };";
 
   await t.test('renders GFM and Markdown elements in a published post', async () => {
     const response = await fetch(new URL('posts/winter-note/', origin));
@@ -229,19 +236,53 @@ author: " 김하늘 "
     assert.match(post, /<a\b[^>]*href="\/about\/"[^>]*>관측자 정보<\/a>/);
     assert.match(post, /<del>밀리미터<\/del>/);
     assert.match(post, /<code>depthCm<\/code>/);
+    const labels = querySelectorAll(parse(post), 'figcaption').map(textContent);
+    assert.deepEqual(labels, ['js', 'plaintext', 'plaintext']);
     const fence = post.match(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/);
-    assert.equal(fence?.[1].replace(/<[^>]+>/g, '').trim(),
-      "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };");
+    assert.match(fence?.[1] ?? '', /<span\b[^>]*style="[^"]*color:[^"]+"[^>]*>const<\/span>/);
+    assert.equal(fence?.[1].replace(/<[^>]+>/g, '').trim(), observationCode);
   });
 
-  await t.test('wraps table prose without breaking labels or wide columns in Chromium', {
-    skip: !process.env.CHROME_BIN && 'set CHROME_BIN to run the browser layout check',
-  }, () => {
-    const probe = new URL('./fixtures/table-layout.html', import.meta.url);
-    const dom = execFileSync(process.env.CHROME_BIN, [
-      '--headless', '--dump-dom', `--user-data-dir=${path.join(root, 'chrome-profile')}`, probe.href,
-    ], { encoding: 'utf8', timeout: 30_000, stdio: 'pipe' });
-    assert.equal(dom.match(/<output id="result">([^<]+)<\/output>/)?.[1], 'PASS');
+  await t.test('renders Markdown in Chromium', {
+    skip: !process.env.CHROME_BIN && 'set CHROME_BIN to run the browser checks',
+  }, async (t) => {
+    const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+    t.after(() => browser.close());
+    const page = await browser.newPage({
+      viewport: { width: 360, height: 720 },
+      permissions: ['clipboard-read', 'clipboard-write'],
+    });
+
+    await t.test('wraps table prose without breaking labels or wide columns', async () => {
+      await page.goto(new URL('./fixtures/table-layout.html', import.meta.url).href);
+      assert.equal(await page.locator('#result').textContent(), 'PASS');
+    });
+
+    await page.goto(new URL('posts/winter-note/', origin).href);
+    await t.test('numbers blank lines and scrolls long lines inside the block', async () => {
+      const session = await page.context().newCDPSession(page);
+      const { documents: [{ layout }], strings } = await session.send('DOMSnapshot.captureSnapshot', {
+        computedStyles: [],
+      });
+      const visibleText = layout.text.map((index) => strings[index]).join('');
+      assert.match(visibleText, /1 *북쪽 <능선> & 계곡\n2 *\n3 +14 cm/);
+      assert.ok(await page.locator('pre').first().evaluate((pre) => pre.scrollWidth > pre.clientWidth));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    });
+
+    await t.test('copies only the chosen block with its original spacing', async () => {
+      const buttons = page.getByRole('button', { name: /복사/ });
+      const snippets = [
+        observationCode,
+        '  북쪽 <능선> & 계곡\n\n    14 cm\n',
+        '능선 관측 종료',
+      ];
+      assert.equal(await buttons.count(), snippets.length);
+      for (const [i, snippet] of snippets.entries()) {
+        await buttons.nth(i).press('Enter');
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), snippet);
+      }
+    });
   });
 
   await t.test('serves a Korean 404 page with the main menu and a link home', async () => {
@@ -282,9 +323,11 @@ author: " 김하늘 "
       ['수정한', [['/posts/revised/', '최근에 수정한 글']]],
       ['고드름', [['/posts/notes/recent/', '최신 글']]],
       ['backpressure', [['/posts/old/', '이전 글 Almanac']]],
+      ['station', [['/posts/winter-note/', '한겨울 기록']]],
       ['초안입니다', []],
       ['아카이브', []],
       ['목차', []],
+      ['plaintext', []],
       ['연륜연대학', []],
       ['요약', []],
     ]) {

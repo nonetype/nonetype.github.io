@@ -1,8 +1,40 @@
 import { satteri, satteriHeadingIdsPlugin } from '@astrojs/markdown-satteri';
+import type { ShikiConfig } from 'astro';
 
 const postsDirectory = new URL('../content/posts/', import.meta.url);
 
+export const shikiConfig: ShikiConfig = {
+  transformers: [{
+    name: 'markdown-code-block',
+    root(root) {
+      root.children = [{
+        type: 'element',
+        tagName: 'figure',
+        properties: {
+          className: ['code-block'],
+          style: `--line-number-width: ${String(this.lines.length).length}ch`,
+        },
+        children: [{
+          type: 'element',
+          tagName: 'figcaption',
+          properties: { dataPagefindIgnore: 'all' },
+          children: [{ type: 'text', value: this.options.lang }],
+        }, this.pre],
+      }];
+    },
+  }],
+};
+
 export const postMarkdown = satteri({
+  mdastPlugins: [{
+    name: 'shiki-code-fences',
+    code(node, ctx) {
+      // Astro reserves math fences for a separate renderer. This site displays them as text.
+      if (node.lang === 'math') ctx.setField(node, 'lang', 'plaintext');
+      // Astro's Shiki adapter strips one final newline after Sätteri removed the fence terminator.
+      if (node.value.endsWith('\n')) ctx.setField(node, 'value', `${node.value}\n`);
+    },
+  }],
   hastPlugins: [({ fileURL }) => {
     if (!fileURL?.href.startsWith(postsDirectory.href)) return;
 

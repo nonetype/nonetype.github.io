@@ -41,5 +41,31 @@ const { title, description = site.description, author = site.author } = Astro.pr
         </nav>
       </footer>
     )}
+    <script>
+      if (typeof navigator.clipboard?.writeText === 'function') {
+        for (const block of document.querySelectorAll('figure.code-block')) {
+          const caption = block.querySelector('figcaption');
+          const code = block.querySelector('pre > code');
+          if (!caption || !code) continue;
+
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = '코드 복사';
+          const status = document.createElement('span');
+          status.setAttribute('role', 'status');
+
+          button.addEventListener('click', async () => {
+            status.textContent = '';
+            try {
+              await navigator.clipboard.writeText(code.textContent);
+              status.textContent = '복사했습니다.';
+            } catch {
+              status.textContent = '복사하지 못했습니다. 코드를 선택해 복사하세요.';
+            }
+          });
+          caption.append(status, button);
+        }
+      }
+    </script>
   </body>
 </html>

@@ -26,3 +26,14 @@ date: 2025-02-28
 ```js
 const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };
 ```
+
+```
+  북쪽 <능선> & 계곡
+
+    14 cm
+
+```
+
+```snow-log
+능선 관측 종료
+```
