@@ -59,6 +59,8 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     ],
     pageSize: 1,
   });
+  await writeFile(path.join(posts, 'revised.md'),
+    '---\ntitle: 최근에 수정한 글\ndate: 2025-12-01\nupdated: 2026-02-20\n---\n');
   await writeFile(path.join(posts, 'old.md'),
     '---\ntitle: 이전 글\ndate: 2026-01-01\n---\n이전 글입니다.\n');
   await writeFile(path.join(posts, 'notes/recent.md'),
@@ -77,6 +79,7 @@ author: " 김하늘 "
 
   const home = await html('index.html');
   const second = await html('2/index.html');
+  assert.match(await html('3/index.html'), /href="\/posts\/revised\/"/, 'an update must not reorder published posts');
   assert.match(home, /<h2>\s*<a href="\/posts\/notes\/recent\/">최신 글<\/a>\s*<\/h2>/);
   assert.match(home, /href="\/2\/"/);
   assert.doesNotMatch(home, /이전 글|비공개 글/);
