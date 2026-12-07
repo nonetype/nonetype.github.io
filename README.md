@@ -45,9 +45,15 @@ date: "2026-01-02"
     첫 페이지는 `/`, 두 번째 페이지는 `/2/`입니다. 페이지 분할은 Astro의
     [`paginate()`][paginate]가 담당합니다.
 -   색과 글꼴, 본문 너비는 [src/styles/theme.css](src/styles/theme.css)의
-    `:root` 변수를 수정하세요. 공통 HTML은 [src/layouts/Layout.astro](src/layouts/Layout.astro)에 있습니다.
--   목록과 본문의 배치를 바꾸려면 `src/pages/[...page].astro`와
-    `src/pages/posts/[...id].astro`를 수정하세요. 테마 패키지나 LLM API 키는 필요하지 않습니다.
+    `:root` 변수를 수정하세요. 모든 페이지의 메타데이터와 사이트 머리글은
+    [src/layouts/Layout.astro](src/layouts/Layout.astro)에서 출력합니다.
+-   글 목록과 이전·다음 페이지 링크는 [PostList.astro](src/components/PostList.astro)에서 바꾸세요.
+    목록과 본문에 공통으로 표시하는 발행일, 제목, 요약은
+    [PostSummary.astro](src/components/PostSummary.astro)에서 바꾸세요.
+-   주소별 페이지 구성과 Markdown 본문 렌더링은 [src/pages/](src/pages/)에 있습니다.
+    글의 공개 조건이나 정렬 순서를 바꾸려면 [src/lib/posts.ts](src/lib/posts.ts)를 수정하세요.
+
+테마 패키지나 LLM API 키는 필요하지 않습니다.
 
 [paginate]: https://docs.astro.build/en/reference/routing-reference/#paginate
 

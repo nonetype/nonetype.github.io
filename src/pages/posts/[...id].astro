@@ -1,6 +1,7 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import { render } from 'astro:content';
+import PostSummary from '../../components/PostSummary.astro';
 import Layout from '../../layouts/Layout.astro';
 import { getPublishedPosts } from '../../lib/posts';
 
@@ -18,9 +19,7 @@ const { Content } = await render(post);
 <Layout title={post.data.title} description={post.data.description}>
   <article>
     <header>
-      <time datetime={post.data.date}>{post.data.date}</time>
-      <h1>{post.data.title}</h1>
-      {post.data.description && <p>{post.data.description}</p>}
+      <PostSummary data={post.data} />
     </header>
     <div class="prose"><Content /></div>
   </article>

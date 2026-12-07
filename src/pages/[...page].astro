@@ -1,6 +1,6 @@
 ---
-import type { GetStaticPaths, Page } from 'astro';
-import type { CollectionEntry } from 'astro:content';
+import type { GetStaticPaths } from 'astro';
+import PostList from '../components/PostList.astro';
 import Layout from '../layouts/Layout.astro';
 import { getPublishedPosts } from '../lib/posts';
 import { site } from '../site';
@@ -9,10 +9,6 @@ export const getStaticPaths = (async ({ paginate }) =>
   paginate(await getPublishedPosts(), { pageSize: site.pageSize })
 ) satisfies GetStaticPaths;
 
-interface Props {
-  page: Page<CollectionEntry<'posts'>>;
-}
-
 const { page } = Astro.props;
 const title = page.currentPage === 1 ? '글 목록' : `글 목록 · ${page.currentPage}페이지`;
 ---
@@ -20,21 +16,5 @@ const title = page.currentPage === 1 ? '글 목록' : `글 목록 · ${page.curr
 <Layout title={title}>
   <h1>글 목록</h1>
   <p>{site.description}</p>
-  {page.total === 0 && <p>아직 공개한 글이 없습니다.</p>}
-  <ul class="post-list">
-    {page.data.map(({ id, data }) => (
-      <li>
-        <time datetime={data.date}>{data.date}</time>
-        <h2><a href={`/posts/${id}/`}>{data.title}</a></h2>
-        {data.description && <p>{data.description}</p>}
-      </li>
-    ))}
-  </ul>
-  {page.lastPage > 1 && (
-    <nav aria-label="글 목록 페이지">
-      {page.url.prev && <a href={page.url.prev} rel="prev">이전 페이지</a>}
-      <span>{page.currentPage} / {page.lastPage}</span>
-      {page.url.next && <a href={page.url.next} rel="next">다음 페이지</a>}
-    </nav>
-  )}
+  <PostList page={page} />
 </Layout>
