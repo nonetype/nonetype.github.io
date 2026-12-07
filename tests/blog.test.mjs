@@ -37,7 +37,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const empty = await html('index.html');
   assert.match(empty, /<main\b/);
   assert.match(empty, /아직 공개한 글이 없습니다\./);
-  assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|aria-label="소셜 링크"|비공개 글/);
+  assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|비공개 글/);
   await assert.rejects(html('posts/private/index.html'), { code: 'ENOENT' });
 
   await configureSite({
@@ -70,29 +70,35 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.match(article, /<h1>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
 
-  for (const [page, pathname] of [
-    [home, '/'],
-    [second, '/2/'],
-    [article, '/posts/notes/recent/'],
-  ]) {
-    const canonical = `https://blog.example.test${pathname}`;
-    assert.ok(page.includes(`<link rel="canonical" href="${canonical}">`), canonical);
-    assert.match(page, /<html lang="ko-KR">/);
-    assert.match(page, /<a href="\/">테스트 블로그<\/a>/);
-    assert.match(page, /<meta name="author" content="테스트 작성자">/);
-    assert.match(page, /href="https:\/\/code\.example\.test\/me"[^>]*>코드<\/a>/);
-    assert.match(page, /href="https:\/\/social\.example\.test\/@writer"[^>]*>프로필<\/a>/);
-  }
-  assert.match(home, /<title>글 목록 \| 테스트 블로그<\/title>/);
-  assert.match(home, /<p>사이트 기본 설명<\/p>/);
-  assert.match(home, /<meta name="description" content="사이트 기본 설명">/);
-  assert.match(article, /<meta name="description" content="최신 글 요약">/);
-  assert.match(await html('posts/old/index.html'), /<meta name="description" content="사이트 기본 설명">/);
+  await t.test('applies site settings to the list and post pages', async () => {
+    assert.doesNotMatch(empty, /aria-label="소셜 링크"/);
+    for (const [page, pathname] of [
+      [home, '/'],
+      [second, '/2/'],
+      [article, '/posts/notes/recent/'],
+    ]) {
+      const canonical = `https://blog.example.test${pathname}`;
+      assert.ok(page.includes(`<link rel="canonical" href="${canonical}">`), canonical);
+      assert.match(page, /<html lang="ko-KR">/);
+      assert.match(page, /<a href="\/">테스트 블로그<\/a>/);
+      assert.match(page, /<meta name="author" content="테스트 작성자">/);
+      assert.match(page, /href="https:\/\/code\.example\.test\/me"[^>]*>코드<\/a>/);
+      assert.match(page, /href="https:\/\/social\.example\.test\/@writer"[^>]*>프로필<\/a>/);
+    }
+    assert.match(home, /<title>글 목록 \| 테스트 블로그<\/title>/);
+    assert.match(home, /<p>사이트 기본 설명<\/p>/);
+    assert.match(home, /<meta name="description" content="사이트 기본 설명">/);
+    assert.match(article, /<meta name="description" content="최신 글 요약">/);
+    assert.match(await html('posts/old/index.html'), /<meta name="description" content="사이트 기본 설명">/);
+  });
+
   for (const page of [home, article]) {
     assert.match(page, /<time datetime="2026-02-01">2026-02-01<\/time>/);
     assert.match(page, /<p>최신 글 요약<\/p>/);
   }
 
-  await writeFile(path.join(posts, 'invalid.md'), '---\ntitle: 잘못된 날짜\ndate: nope\n---\n');
-  assert.throws(rebuild, /date/);
+  await t.test('rejects an invalid publication date', async () => {
+    await writeFile(path.join(posts, 'invalid.md'), '---\ntitle: 잘못된 날짜\ndate: nope\n---\n');
+    assert.throws(rebuild, /date/);
+  });
 });
