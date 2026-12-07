@@ -129,8 +129,12 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 첫 목록 페이지는 `/`, 두 번째 페이지는 `/2/`입니다. 페이지 분할은 Astro의
 [`paginate()`][paginate]가 담당합니다.
 
--   색과 글꼴, 본문 너비는 [src/styles/theme.css](src/styles/theme.css)의
-    `:root` 변수를 수정하세요. 모든 페이지의 메타데이터와 사이트 머리글은
+공통 테마를 바꾸려면 [src/styles/theme.css](src/styles/theme.css)의 `:root`에서
+디자인 토큰을 수정하세요. `--accent`는 링크 색을, `--font-size-body`는 본문 글자 크기를
+정합니다. `--space-lg`를 바꾸면 페이지 좌우 여백과 메뉴 간격이 함께 바뀝니다.
+`--border-width`는 구분선과 표 테두리의 두께를, `--content-width`는 본문 최대 너비를 정합니다.
+
+-   모든 페이지의 메타데이터와 사이트 머리글은
     [src/layouts/Layout.astro](src/layouts/Layout.astro)에서 출력합니다.
 -   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
     날짜와 제목만 표시하려면 아카이브처럼 `compact`를 함께 넘기세요.
@@ -159,7 +163,8 @@ npm run preview
 빌드한 검색 색인에 한글과 영어 검색어를 입력해 제목과 본문으로 글을 찾을 수 있는지도 확인합니다.
 잘못된 frontmatter에서 빌드가 실패하는지도 확인합니다. 실제 글은 수정하지 않습니다. `npm run preview`는 배포할 `dist/`를 로컬에서 보여 줍니다.
 
-표의 줄바꿈과 열 정렬, 좁은 화면의 코드 블록, 클립보드에 복사된 내용도 검사하려면
+디자인 토큰 변경이 반영되는지, 좁은 화면에서 표의 줄바꿈과 열 정렬, 코드 블록의 가로 스크롤이
+유지되는지, 코드가 클립보드에 복사되는지도 검사하려면
 `CHROME_BIN`을 로컬 Chrome 또는 Chromium 실행 파일의 경로로 설정한 뒤 `npm test`를 실행하세요.
 
 미리보기에서 `/posts/notes/missing-post/`처럼 존재하지 않는 글 주소를 열면 사이트 메뉴와

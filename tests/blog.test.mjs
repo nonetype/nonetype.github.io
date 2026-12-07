@@ -336,6 +336,29 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), snippet);
       }
     });
+
+    await t.test('applies root design token overrides to the published page', async () => {
+      await page.addStyleTag({ content: `:root {
+        --prose-tint: rgb(31 70 80);
+        --font-size-meta: 18px;
+        --space-lg: 23px;
+        --border-width: 3px;
+        --content-width: 300px;
+      }` });
+      for (const [selector, property, expected] of [
+        ['.prose th', 'background-color', 'rgb(31, 70, 80)'],
+        ['time', 'font-size', '18px'],
+        ['body', 'padding-inline-start', '23px'],
+        ['.site-header nav', 'column-gap', '23px'],
+        ['.site-header', 'border-bottom-width', '3px'],
+        ['.prose td', 'border-bottom-width', '3px'],
+        ['body', 'width', '300px'],
+      ]) {
+        const actual = await page.locator(selector).first().evaluate(
+          (element, name) => getComputedStyle(element).getPropertyValue(name), property);
+        assert.equal(actual, expected, `${selector} { ${property} }`);
+      }
+    });
   });
 
   await t.test('serves a Korean 404 page with the main menu and a link home', async () => {
