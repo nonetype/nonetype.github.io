@@ -5,9 +5,10 @@ import '../styles/theme.css';
 interface Props {
   title: string;
   description?: string;
+  author?: string;
 }
 
-const { title, description = site.description } = Astro.props;
+const { title, description = site.description, author = site.author } = Astro.props;
 ---
 
 <!doctype html>
@@ -16,7 +17,7 @@ const { title, description = site.description } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="author" content={site.author} />
+    <meta name="author" content={author} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <title>{title} | {site.name}</title>
   </head>
