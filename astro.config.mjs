@@ -1,3 +1,4 @@
+import { glob, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sitemap from '@astrojs/sitemap';
@@ -31,11 +32,13 @@ export default defineConfig({
           }
           if (pageCount === 0) return;
 
-          const { errors: writeErrors } = await index.writeFiles({
-            outputPath: join(buildDir, 'pagefind'),
-          });
+          const outputPath = join(buildDir, 'pagefind');
+          const { errors: writeErrors } = await index.writeFiles({ outputPath });
           if (writeErrors.length > 0) {
             throw new Error(`Could not write Pagefind index: ${writeErrors.join('\n')}`);
+          }
+          for await (const widget of glob('pagefind-{component-ui,modular-ui,ui,highlight}.{js,css}', { cwd: outputPath })) {
+            await unlink(join(outputPath, widget));
           }
         } finally {
           await pagefind.close();

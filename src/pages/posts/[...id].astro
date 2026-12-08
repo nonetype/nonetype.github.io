@@ -4,6 +4,7 @@ import { render } from 'astro:content';
 import PostList from '../../components/PostList.astro';
 import PostOutline from '../../components/PostOutline.astro';
 import PostSummary from '../../components/PostSummary.astro';
+import Prose from '../../components/Prose.astro';
 import Layout from '../../layouts/Layout.astro';
 import { buildPostOutline } from '../../lib/post-outline';
 import { getPublishedPosts, getRelatedPosts } from '../../lib/posts';
@@ -37,7 +38,7 @@ const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
         </details>
       </nav>
     )}
-    <div class="prose" data-pagefind-body><Content /></div>
+    <Prose searchable><Content /></Prose>
     <footer>
       {relatedPosts.length > 0 && (
         <section>

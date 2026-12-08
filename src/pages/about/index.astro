@@ -1,4 +1,5 @@
 ---
+import Prose from '../../components/Prose.astro';
 import { Content, frontmatter } from '../../content/about.md';
 import Layout from '../../layouts/Layout.astro';
 
@@ -7,5 +8,5 @@ const { title, description } = frontmatter;
 
 <Layout title={title} description={description}>
   <h1>{title}</h1>
-  <div class="prose"><Content /></div>
+  <Prose><Content /></Prose>
 </Layout>

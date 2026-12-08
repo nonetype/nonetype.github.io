@@ -101,6 +101,7 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 
 머리글의 **검색**(`/search/`)에서 한글이나 영어로 공개 글의 제목과 본문을 찾을 수 있습니다.
 공개 글이 있으면 `npm run build`가 `dist/pagefind/`에 Pagefind 색인을 만듭니다.
+검색창은 HTML로 표시하고, 검색 엔진과 색인은 검색어를 입력할 때 불러옵니다.
 개발 서버에서는 색인을 만들지 않습니다. 로컬에서 검색하려면 빌드한 뒤 `npm run preview`를 실행하세요.
 
 머리글의 **아카이브**(`/archive/`)에서 모든 공개 글을 발행 연도와 월별로 볼 수 있습니다.
@@ -191,6 +192,8 @@ npm run verify
 `npm run verify`는 `npm run check`, `npm test`, `npm run build`를 순서대로 실행합니다.
 [PR 템플릿](.github/pull_request_template.md)의 로컬 검증 항목에 결과와 커밋 SHA를
 남기세요. 새 커밋을 추가하면 다시 검증하세요. PR에서는 GitHub Actions를 실행하지 않습니다.
+
+[검색 페이지 성능 측정](docs/performance.md)에서 Lighthouse와 빌드 크기의 변경 전후 결과 및 재현 방법을 확인할 수 있습니다.
 
 ## 배포 결과 미리 보기
 
