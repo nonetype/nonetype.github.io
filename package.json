@@ -11,7 +11,8 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --test tests/blog.test.mjs"
+    "test": "node --test tests/blog.test.mjs",
+    "verify": "npm run check && npm test && npm run build"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.4.10",
