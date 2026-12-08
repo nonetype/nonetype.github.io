@@ -24,11 +24,7 @@ const wordCount = post.body?.match(/\S+/g)?.length ?? 0;
 const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
 ---
 
-<Layout
-  title={post.data.title}
-  description={post.data.description}
-  author={post.data.author}
->
+<Layout post={post.data}>
   <article class="post-reading">
     <header>
       <PostSummary data={post.data} readingMinutes={readingMinutes} />

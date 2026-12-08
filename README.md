@@ -128,8 +128,14 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 | `lang` | HTML 문서의 언어 태그. 예: `ko` |
 | `url` | `https://`를 포함한 배포 주소. Astro가 각 페이지의 대표 URL(`canonical`)을 만들 때 사용합니다. |
 | `author` | 사이드바에 표시할 작성자 이름. 페이지 메타데이터의 기본 작성자 이름으로도 사용합니다. |
+| `socialImage` | 공유 카드 이미지. `path`에는 `public/`에 둔 파일의 경로(예: `/social-card.png`)나 HTTPS 이미지 URL을, `alt`에는 이미지 설명을 적으세요. |
 | `socialLinks` | 페이지 하단에 표시할 링크 배열. 항목마다 `label`에 표시 이름, `href`에 프로필 URL을 적으세요. 빈 배열이면 표시하지 않습니다. |
 | `pageSize` | 목록 한 페이지에 표시할 글 수. 양의 정수를 사용하세요. |
+
+Open Graph와 Twitter Card는 페이지 제목과 설명, [기본 공유 이미지](public/social-card.png)를 사용합니다.
+`og:url`과 JSON-LD의 `url`은 해당 페이지의 canonical URL과 같습니다.
+JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPage`로 표시합니다.
+글에는 작성자와 발행일이 포함되며, `updated`를 적은 글에만 수정일이 나옵니다.
 
 첫 목록 페이지는 `/`, 두 번째 페이지는 `/2/`입니다. 페이지 분할은 Astro의
 [`paginate()`][paginate]가 담당합니다.
@@ -147,7 +153,8 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 포스트의 줄 길이는 `--post-measure`로 제한합니다. 넓은 화면에서 목차의 너비는
 `--post-outline-width`로, 작성자 사이드바의 너비는 `--sidebar-width`로 조정하세요.
 
--   [Layout.astro](src/layouts/Layout.astro)에서 모든 페이지의 메타데이터와 본문 배치를 관리합니다.
+-   [Layout.astro](src/layouts/Layout.astro)에서 모든 페이지의 본문 배치를 관리합니다.
+    [PageMetadata.astro](src/components/PageMetadata.astro)가 대표 URL, 공유 카드와 JSON-LD를 출력합니다.
     머리글은 [Header.astro](src/components/Header.astro)에서, 주 메뉴의 링크는
     [Navigation.astro](src/components/Navigation.astro)에서 바꾸세요.
     [Sidebar.astro](src/components/Sidebar.astro)는 작성자 소개 링크를 넓은 화면에서는 본문 오른쪽에,

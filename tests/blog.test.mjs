@@ -28,6 +28,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     filter: (file) => file !== path.join(src, 'content', 'posts'),
   });
   await cp(path.join(project, 'astro.config.mjs'), path.join(root, 'astro.config.mjs'));
+  await cp(path.join(project, 'public'), path.join(root, 'public'), { recursive: true });
   const configureSite = (overrides) => writeFile(path.join(root, 'src/site.ts'),
     `export const site = ${JSON.stringify({ ...site, ...overrides })};\n`);
   await configureSite({ socialLinks: [] });
@@ -90,14 +91,16 @@ a + b
     lang: 'ko-KR',
     url: 'https://blog.example.test',
     author: '테스트 작성자',
+    socialImage: { path: '/social-card.png?edition=2', alt: '테스트 표지' },
     socialLinks: [
       { label: '코드', href: 'https://code.example.test/me' },
       { label: '프로필', href: 'https://social.example.test/@writer' },
     ],
     pageSize: 1,
   });
+  const literalDescription = 'HTML에서 "</script>"와 &를 표기하는 법';
   await writeFile(path.join(posts, 'revised.md'),
-    '---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n');
+    `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
   rebuild();
   const single = await html('index.html');
   assert.match(single, /href="\/posts\/revised\/"/);
@@ -274,6 +277,74 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   t.after(() => server.stop());
   const origin = server.urls.local[0];
   const observationCode = "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };";
+
+  await t.test('publishes social cards and JSON-LD in the static head', async () => {
+    const image = 'https://blog.example.test/social-card.png?edition=2';
+    const structuredData = (head) => {
+      const scripts = querySelectorAll(head, 'script[type="application/ld+json"]');
+      assert.equal(scripts.length, 1);
+      return JSON.parse(textContent(scripts[0]));
+    };
+    for (const [page, pathname, title, description, type] of [
+      [home, '/', '글 목록', '사이트 기본 설명', 'WebSite'],
+      [second, '/2/', '글 목록 · 2페이지', '사이트 기본 설명', 'WebPage'],
+      [await html('about/index.html'), '/about/', '작성자 노트', '연구 활동 소개', 'WebPage'],
+      [article, '/posts/notes/recent/', '최신 글', '최신 글 요약', 'BlogPosting'],
+    ]) {
+      const head = querySelector(parse(page), 'head');
+      const url = `https://blog.example.test${pathname}`;
+      const pageTitle = `${title} | 테스트 블로그`;
+      const values = (key) => {
+        const attr = key.startsWith('twitter:') ? 'name' : 'property';
+        return querySelectorAll(head, `meta[${attr}="${key}"]`).map((tag) => tag.attributes.content);
+      };
+      for (const [key, value] of Object.entries({
+        'og:type': type === 'BlogPosting' ? 'article' : 'website',
+        'og:url': url, 'og:title': pageTitle, 'og:description': description,
+        'og:site_name': '테스트 블로그', 'og:locale': 'ko_KR', 'og:image': image, 'og:image:alt': '테스트 표지',
+        'twitter:card': 'summary_large_image', 'twitter:title': pageTitle, 'twitter:description': description,
+        'twitter:image': image, 'twitter:image:alt': '테스트 표지',
+      })) {
+        assert.deepEqual(values(key), [value], `${pathname} ${key}`);
+      }
+      const data = structuredData(head);
+      assert.equal(data['@context'], 'https://schema.org');
+      assert.equal(data['@type'], type);
+      assert.equal(data.url, url);
+      assert.equal(data.description, description);
+      assert.equal(data.image, image);
+      assert.equal(data.inLanguage, 'ko-KR');
+      if (type === 'BlogPosting') {
+        assert.equal(data.headline, title);
+        assert.equal(data.author['@type'], 'Person');
+        assert.equal(data.author.name, '김하늘');
+        assert.equal(data.datePublished, '2026-02-01');
+        assert.equal(data.dateModified, '2026-02-10');
+        assert.deepEqual(data.keywords, ['Markdown', 'Astro', 'astro']);
+        assert.deepEqual(data.articleSection, ['개발 노트', 'Dev']);
+        assert.deepEqual(values('article:published_time'), ['2026-02-01']);
+        assert.deepEqual(values('article:modified_time'), ['2026-02-10']);
+        assert.deepEqual(values('article:tag'), ['Markdown', 'Astro', 'astro']);
+      } else {
+        assert.equal(data.name, type === 'WebSite' ? '테스트 블로그' : title);
+        assert.equal(querySelectorAll(head, 'meta[property^="article:"]').length, 0);
+      }
+    }
+    const old = querySelector(parse(await html('posts/old/index.html')), 'head');
+    const oldData = structuredData(old);
+    assert.equal(oldData.author.name, '테스트 작성자');
+    assert.equal(oldData.description, '사이트 기본 설명');
+    assert.equal(oldData.dateModified, undefined);
+    assert.equal(querySelector(old, 'meta[property="article:modified_time"]'), undefined);
+
+    const revised = querySelector(parse(await html('posts/revised/index.html')), 'head');
+    assert.equal(structuredData(revised).description, literalDescription);
+
+    const { pathname, search } = new URL(image);
+    const response = await fetch(new URL(pathname + search, origin));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^image\/png\b/);
+  });
 
   await t.test('renders GFM and Markdown elements in a published post', async () => {
     const response = await fetch(new URL('posts/winter-note/', origin));
