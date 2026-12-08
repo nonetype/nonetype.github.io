@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, glob, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -80,6 +80,8 @@ a + b
 ## 소셜 링크
 
 [연구자 프로필](https://social.example.test/researcher)
+
+<iframe title="연구 일정" src="about:blank" width="800" height="240"></iframe>
 `);
   await configureSite({
     name: '테스트 블로그',
@@ -404,6 +406,69 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.deepEqual(errors, []);
     });
 
+    await t.test('paints the post background all the way to the viewport edge', async (t) => {
+      const view = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      t.after(() => view.close());
+      await view.goto(new URL('posts/winter-note/', origin).href);
+      const body = await view.locator('body').boundingBox();
+      const swatch = (x) => view.screenshot({ clip: { x, y: 1, width: 1, height: 1 } });
+      for (const colorScheme of ['light', 'dark']) {
+        await view.emulateMedia({ colorScheme });
+        assert.deepEqual(await swatch(0), await swatch(Math.ceil(body.x) + 1), colorScheme);
+      }
+    });
+
+    await t.test('fits every published page on phones, tablets, and desktops', async (t) => {
+      const files = await Array.fromAsync(glob('**/*.html', { cwd: path.join(root, 'dist') }));
+      for (const [width, height, touch] of [[320, 640, true], [768, 1024, true], [1280, 800, false]]) {
+        const view = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
+        t.after(() => view.close());
+        for (const file of files) {
+          const missing = file === '404.html';
+          const url = new URL(missing ? 'missing-page/' : file.replace(/index\.html$/, ''), origin);
+          const response = await view.goto(url.href);
+          const screen = `${url.pathname} at ${width}px`;
+          assert.equal(response.status(), missing ? 404 : 200, screen);
+          const [pageWidth, available] = await view.evaluate(() => {
+            const root = document.documentElement;
+            return [root.scrollWidth, root.clientWidth];
+          });
+          assert.ok(pageWidth <= Math.min(width, available), `${screen} needs ${pageWidth}px`);
+        }
+      }
+    });
+
+    await t.test('keeps mobile navigation and theme controls large enough to tap', async (t) => {
+      const view = await browser.newPage({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+      t.after(() => view.close());
+      await view.goto(origin);
+      const controls = view.locator('nav a, .theme-picker select');
+      for (const control of await controls.all()) {
+        const box = await control.boundingBox();
+        assert.ok(box && box.width >= 44 && box.height >= 44, await control.textContent());
+      }
+    });
+
+    await t.test('wraps long result titles and search terms inside the search UI', async (t) => {
+      const view = await browser.newPage({ viewport: { width: 320, height: 640 } });
+      t.after(() => view.close());
+      await view.goto(new URL('search/', origin).href);
+      const input = view.getByRole('searchbox');
+      await input.fill('Almanac');
+      const result = view.getByRole('link', { name: almanacTitle });
+      assert.ok(await result.evaluate((link) => {
+        const card = link.closest('li').getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(link);
+        return [...text.getClientRects()].every((rect) => rect.left >= card.left && rect.right <= card.right);
+      }), 'long technical names stay inside the result');
+
+      const query = 'ReadableStreamDefaultController'.repeat(4);
+      await input.fill(query);
+      const summary = view.locator('pagefind-summary').getByText(query);
+      assert.ok(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth), 'the search term fits the summary');
+    });
+
     await t.test('keeps a long post title readable with its publication date', async (t) => {
       const list = await browser.newPage({ viewport: { width: 320, height: 720 } });
       t.after(() => list.close());
@@ -450,6 +515,12 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const target = await prose.getByRole('heading', { name: /^21일차/ }).boundingBox();
       assert.ok(target.y >= 0 && target.y + target.height <= height);
 
+      await reader.setViewportSize({ width: 768, height });
+      const portrait = await prose.boundingBox();
+      await reader.setViewportSize({ width: 1024, height });
+      const landscape = await prose.boundingBox();
+      assert.ok(landscape.width >= portrait.width, 'a wider tablet must not narrow the text column');
+
       await reader.setViewportSize({ width: 320, height });
       await reader.goto(new URL('posts/winter-note/', origin).href);
       const narrowOutline = await outline.boundingBox();
@@ -472,6 +543,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const diagram = await image.boundingBox();
       assert.ok(diagram.x >= narrowBody.x && diagram.x + diagram.width <= narrowBody.x + narrowBody.width);
       assert.ok(Math.abs(diagram.height - diagram.width / aspectRatio) < 1, 'the diagram keeps its aspect ratio');
+      const inline = await prose.getByRole('img', { name: '능선 단면' }).boundingBox();
+      assert.ok(inline.width > 0 && inline.width <= narrowBody.width);
+      assert.ok(Math.abs(inline.height - inline.width / 3) < 1, 'the inline SVG keeps its viewBox ratio');
       assert.ok(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     });
 
