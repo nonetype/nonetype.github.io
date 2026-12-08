@@ -28,11 +28,14 @@ export const shikiConfig: ShikiConfig = {
 export const postMarkdown = satteri({
   mdastPlugins: [{
     name: 'task-labels',
+    options: { position: true },
     listItem(item, ctx) {
       const paragraph = item.children[0];
-      if (item.checked == null || paragraph?.type !== 'paragraph') return;
+      const offset = item.position?.start.offset;
+      if (item.checked == null || paragraph?.type !== 'paragraph' || offset === undefined) return;
       ctx.setField(paragraph, 'children', [{
-        type: 'taskLabel', data: { hName: 'task-label' }, children: paragraph.children,
+        type: 'taskLabel', data: { hName: 'task-label', hProperties: { id: `task:${offset}` } },
+        children: paragraph.children,
       }]);
     },
   }, {
@@ -50,10 +53,9 @@ export const postMarkdown = satteri({
       filter: ['task-label'],
       visit(label, ctx) {
         const checkbox = ctx.parent(label).children[0];
-        ctx.setField(label, 'tagName', 'label');
-        if (checkbox?.type === 'element' && checkbox.tagName === 'input') {
-          ctx.prependChild(label, checkbox);
-          ctx.removeNode(checkbox);
+        ctx.setField(label, 'tagName', 'span');
+        if (checkbox?.type === 'element' && checkbox.properties.type === 'checkbox') {
+          ctx.setProperty(checkbox, 'ariaLabelledBy', label.properties.id);
         }
       },
     }, {
@@ -61,7 +63,7 @@ export const postMarkdown = satteri({
       visit(table, ctx) {
         ctx.wrapNode(table, {
           type: 'element', tagName: 'div',
-          properties: { className: ['table-scroll'], tabIndex: 0, role: 'group', ariaLabel: '표 가로 스크롤' },
+          properties: { className: ['table-scroll'] },
           children: [],
         });
       },
@@ -81,19 +83,20 @@ export const postMarkdown = satteri({
             id = `post:${id || 'heading'}`;
             ctx.setProperty(node, 'id', id);
           }
+          const textId = `heading:${id}`;
           ctx.setProperty(node, 'tabIndex', -1);
-          ctx.wrapNode(node, {
-            type: 'element', tagName: 'div', properties: { className: ['post-heading'] },
-            children: [{
-              type: 'element', tagName: 'a',
-              properties: {
-                className: ['heading-permalink'], href: `#${id}`,
-                ariaLabel: `${ctx.textContent(node).trim() || '제목 없음'} 고유 링크`,
-                dataPagefindIgnore: 'all',
-              },
-              children: [],
-            }],
-          });
+          ctx.setProperty(node, 'ariaLabelledBy', textId);
+          ctx.setField(node, 'children', [{
+            type: 'element', tagName: 'span', properties: { id: textId }, children: node.children,
+          }, {
+            type: 'element', tagName: 'a',
+            properties: {
+              className: ['heading-permalink'], href: `#${id}`,
+              ariaLabel: `${ctx.textContent(node).trim() || '제목 없음'} 고유 링크`,
+              dataPagefindIgnore: 'all',
+            },
+            children: [],
+          }]);
         },
       },
     }];

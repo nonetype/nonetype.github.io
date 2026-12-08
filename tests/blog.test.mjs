@@ -128,7 +128,11 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
 ![고드름 관찰 그림](./snow-depth.svg)
 
+<hgroup>
+
 ### 준비와 **설치**
+
+</hgroup>
 
 ##### 세부 \`설정\`
 
@@ -230,6 +234,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
     const targets = querySelectorAll(page, '[id]');
     const body = querySelector(page, '.prose');
+    assert.ok(querySelector(body, 'hgroup > h3'), 'an hgroup must keep its heading as a direct child');
     const headings = querySelectorAll(body, '[id]').filter((node) => /^h[1-6]$/.test(node.name));
     const permalinks = querySelectorAll(body, 'a[aria-label]');
     assert.equal(headings.length, links.length);
@@ -274,13 +279,11 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.match(table, /<th\b[^>]*>관측소<\/th>/);
     assert.match(table, /<td\b[^>]*>14 cm<\/td>/);
     assert.match(post, /<ol\b[^>]*>\s*<li\b[^>]*>적설량 측정\s*<ul\b[^>]*>\s*<li\b[^>]*>눈금자를 세웁니다\.<\/li>/);
-    const tasks = querySelectorAll(parse(post), '.task-list-item label');
-    assert.deepEqual(tasks.map((label) => {
-      const { attributes } = querySelector(label, 'input[type="checkbox"]');
-      return [textContent(label).trim(), 'checked' in attributes, 'disabled' in attributes];
-    }), [
-      ['눈금 확인', true, true], ['줄자 점검', false, true], ['사진 정리', false, true],
-    ]);
+    const body = parse(post);
+    assert.ok(!querySelector(body, 'label label'), 'author-supplied field labels must not be nested');
+    const boxes = querySelectorAll(body, '.task-list-item input[type="checkbox"]');
+    assert.deepEqual(boxes.map(({ attributes }) => ['checked' in attributes, 'disabled' in attributes]),
+      [[true, true], [false, true], [false, true], [false, true]]);
     assert.match(post, /<blockquote>\s*<p>바람이 약한 곳에서 측정했습니다\.<\/p>/);
     assert.match(post, /<a\b[^>]*href="\/about\/"[^>]*>관측자 정보<\/a>/);
     assert.match(post, /<del>밀리미터<\/del>/);

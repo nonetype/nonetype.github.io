@@ -57,9 +57,30 @@ export async function testAccessibility(t, browser, origin) {
     await page.waitForFunction(() => document.activeElement.scrollLeft > 0);
     await page.keyboard.press('Tab');
     assert.ok(await page.getByRole('link', { name: '관측자 정보' }).evaluate((el) => el.matches(':focus-visible')));
-    for (const [name, checked] of [['눈금 확인', true], ['줄자 점검', false], ['사진 정리', false]]) {
+    for (const [name, checked] of [
+      ['눈금 확인', true], ['줄자 점검', false], ['사진 정리', false], ['기록 보완: 관측 메모', false],
+    ]) {
       assert.equal(await page.getByRole('checkbox', { name, exact: true, checked, disabled: true }).count(), 1, name);
     }
+    const note = page.getByRole('textbox', { name: '관측 메모', exact: true });
+    await page.getByText('관측 메모', { exact: true }).click();
+    assert.ok(await note.evaluate((el) => el === document.activeElement));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await scroll.waitFor({ state: 'hidden', timeout: 5000 });
+    await page.setViewportSize(viewport);
+    await scroll.waitFor({ state: 'visible', timeout: 5000 });
+  });
+
+  await t.test('Chromium can scroll a wide table and skip a fitting table without JavaScript', async (t) => {
+    const page = await browser.newPage({ viewport, javaScriptEnabled: false });
+    t.after(() => page.close());
+    await page.goto(new URL('posts/winter-note/', origin).href);
+    await page.getByText('목차', { exact: true }).press('Space');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
+    await t.waitFor(async () => assert.ok(await page.evaluate(() => document.activeElement.scrollLeft > 0)));
+    await page.keyboard.press('Tab');
+    assert.ok(await page.getByRole('link', { name: '관측자 정보' }).evaluate((el) => el === document.activeElement));
   });
 
   await t.test('the search landmark has one keyboard path from the query to a result', async (t) => {

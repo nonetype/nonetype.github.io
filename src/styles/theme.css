@@ -280,12 +280,6 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg);
   line-height: var(--line-height-heading);
   scroll-margin-block-start: var(--space-md);
 }
-.post-heading {
-  display: flex;
-  align-items: baseline;
-  margin-block: var(--space-xl) var(--space-sm);
-}
-.post-reading .prose .post-heading > :first-child { margin: 0; }
 .post-reading .prose :is(h4, h5, h6) { font-size: 1em; }
 .post-reading .prose > :first-child { margin-block-start: 0; }
 .post-reading .prose figure:not(.code-block) { margin: var(--space-xl) 0; }
@@ -368,8 +362,8 @@ html:has(.post-reading > .post-outline) { container: post-viewport / inline-size
 .prose :is(ul, ol) { padding-inline-start: var(--space-list-indent); }
 .prose li + li, .prose li > :is(ul, ol) { margin-block-start: var(--space-xs); }
 .prose ul > .task-list-item { list-style-type: none; }
-.prose ul > .task-list-item > label > input:first-child,
-.prose ul > .task-list-item > p:first-child > label > input:first-child {
+.prose ul > .task-list-item > input:first-child,
+.prose ul > .task-list-item > p:first-child > input:first-child {
   font: inherit;
   inline-size: var(--task-marker-size);
   block-size: var(--task-marker-size);
