@@ -1,12 +1,18 @@
 ---
 import { site } from '../site';
+
+const links = [
+  { href: '/', label: site.name },
+  { href: '/tags/', label: '태그 목록' },
+  { href: '/categories/', label: '카테고리 목록' },
+  { href: '/archive/', label: '아카이브' },
+  { href: '/search/', label: '검색' },
+  { href: '/about/', label: '작성자 소개' },
+];
 ---
 
 <nav aria-label="주 메뉴">
-  <a href="/">{site.name}</a>
-  <a href="/tags/">태그 목록</a>
-  <a href="/categories/">카테고리 목록</a>
-  <a href="/archive/">아카이브</a>
-  <a href="/search/">검색</a>
-  <a href="/about/">작성자 소개</a>
+  {links.map(({ href, label }) => (
+    <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
+  ))}
 </nav>

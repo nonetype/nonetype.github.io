@@ -27,6 +27,15 @@ export const shikiConfig: ShikiConfig = {
 
 export const postMarkdown = satteri({
   mdastPlugins: [{
+    name: 'task-labels',
+    listItem(item, ctx) {
+      const paragraph = item.children[0];
+      if (item.checked == null || paragraph?.type !== 'paragraph') return;
+      ctx.setField(paragraph, 'children', [{
+        type: 'taskLabel', data: { hName: 'task-label' }, children: paragraph.children,
+      }]);
+    },
+  }, {
     name: 'shiki-code-fences',
     code(node, ctx) {
       // Astro reserves math fences for a separate renderer. This site displays them as text.
@@ -35,7 +44,29 @@ export const postMarkdown = satteri({
       if (node.value.endsWith('\n')) ctx.setField(node, 'value', `${node.value}\n`);
     },
   }],
-  hastPlugins: [({ fileURL }) => {
+  hastPlugins: [{
+    name: 'accessible-markdown',
+    element: [{
+      filter: ['task-label'],
+      visit(label, ctx) {
+        const checkbox = ctx.parent(label).children[0];
+        ctx.setField(label, 'tagName', 'label');
+        if (checkbox?.type === 'element' && checkbox.tagName === 'input') {
+          ctx.prependChild(label, checkbox);
+          ctx.removeNode(checkbox);
+        }
+      },
+    }, {
+      filter: ['table'],
+      visit(table, ctx) {
+        ctx.wrapNode(table, {
+          type: 'element', tagName: 'div',
+          properties: { className: ['table-scroll'], tabIndex: 0, role: 'group', ariaLabel: '표 가로 스크롤' },
+          children: [],
+        });
+      },
+    }],
+  }, ({ fileURL }) => {
     if (!fileURL?.href.startsWith(postsDirectory.href)) return;
 
     // Astro normally assigns heading IDs after user plugins.
@@ -50,16 +81,18 @@ export const postMarkdown = satteri({
             id = `post:${id || 'heading'}`;
             ctx.setProperty(node, 'id', id);
           }
-          ctx.appendChild(node, {
-            type: 'element',
-            tagName: 'a',
-            properties: {
-              className: ['heading-permalink'],
-              href: `#${id}`,
-              ariaLabel: `${ctx.textContent(node).trim() || '제목 없음'} 고유 링크`,
-              dataPagefindIgnore: 'all',
-            },
-            children: [],
+          ctx.setProperty(node, 'tabIndex', -1);
+          ctx.wrapNode(node, {
+            type: 'element', tagName: 'div', properties: { className: ['post-heading'] },
+            children: [{
+              type: 'element', tagName: 'a',
+              properties: {
+                className: ['heading-permalink'], href: `#${id}`,
+                ariaLabel: `${ctx.textContent(node).trim() || '제목 없음'} 고유 링크`,
+                dataPagefindIgnore: 'all',
+              },
+              children: [],
+            }],
           });
         },
       },

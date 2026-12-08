@@ -67,7 +67,7 @@ const { title, description = site.description, author = site.author } = Astro.pr
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>
     <Header />
     <div class="site-content">
-      <main id="main"><slot /></main>
+      <main id="main" tabindex="-1"><slot /></main>
       <Sidebar />
     </div>
     <Footer />
