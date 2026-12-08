@@ -13,7 +13,10 @@ export const GET: APIRoute = async (context) => {
     customData: `<language>${site.lang}</language>`,
     items: posts.map(({ id, data }) => ({
       title: data.title,
-      description: data.description,
+      description: data.description
+        ?.replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;'),
       pubDate: new Date(data.date),
       link: `/posts/${id}/`,
     })),

@@ -41,7 +41,10 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const posts = path.join(root, 'src/content/posts');
   await mkdir(path.join(posts, 'notes'), { recursive: true });
   const html = (name) => readFile(path.join(root, 'dist', name), 'utf8');
-  const readFeed = async () => new XMLParser({ ignoreAttributes: false }).parse(await html('rss.xml')).rss;
+  const readFeed = async () => {
+    const xml = await readFile(path.join(root, 'dist/rss.xml'), 'utf8');
+    return new XMLParser({ ignoreAttributes: false }).parse(xml).rss;
+  };
   const feedHref = (document) =>
     querySelector(document, 'head link[rel="alternate"][type="application/rss+xml"]')?.attributes.href;
   const rebuild = (...args) => execFileSync(process.execPath, [cli, 'build', ...args], { cwd: root, stdio: 'pipe' });
@@ -115,7 +118,7 @@ a + b
     ],
     pageSize: 1,
   });
-  const literalDescription = 'HTML에서 "</script>"와 &를 표기하는 법';
+  const literalDescription = 'HTML에서 <T>, "</script>", &amp;를 표기하는 법';
   await writeFile(path.join(posts, 'revised.md'),
     `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
   rebuild('--site', 'https://preview.example.test');
@@ -203,7 +206,6 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.equal(items[0].title, '최신 글');
     assert.equal(items[0].pubDate, 'Sun, 01 Feb 2026 00:00:00 GMT');
     assert.equal(items[0].description, '최신 글 요약');
-    assert.equal(items.at(-1).description, literalDescription);
   });
 
   await t.test('shows page numbers and links only to adjacent pages', () => {
@@ -429,6 +431,13 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     const page = await browser.newPage({
       viewport: { width: 360, height: 720 },
       permissions: ['clipboard-read', 'clipboard-write'],
+    });
+
+    await t.test('preserves literal summary text in RSS readers that render HTML', async () => {
+      const summary = (await readFeed()).channel.item.at(-1).description;
+      const visibleText = await page.evaluate((html) =>
+        new DOMParser().parseFromString(html, 'text/html').body.textContent, summary);
+      assert.equal(visibleText, literalDescription);
     });
 
     await t.test('accessible browsing', (t) => testAccessibility(t, browser, origin));
