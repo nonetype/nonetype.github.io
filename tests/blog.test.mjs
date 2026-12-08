@@ -40,9 +40,10 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
 
   const posts = path.join(root, 'src/content/posts');
   await mkdir(path.join(posts, 'notes'), { recursive: true });
-  const html = (name) => readFile(path.join(root, 'dist', name), 'utf8');
+  const dist = path.join(root, 'dist');
+  const html = (name) => readFile(path.join(dist, name), 'utf8');
   const readFeed = async () => {
-    const xml = await readFile(path.join(root, 'dist/rss.xml'), 'utf8');
+    const xml = await html('rss.xml');
     return new XMLParser({ ignoreAttributes: false }).parse(xml).rss;
   };
   const feedHref = (document) =>
@@ -57,7 +58,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     }
   `);
   await writeFile(path.join(posts, 'private.md'),
-    '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다.\n');
+    '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다. 관측소 내부 기록입니다.\n');
   for (const lang of ['x-blog', 'und']) {
     await configureSite({ lang, socialLinks: [] });
     rebuild();
@@ -75,6 +76,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|비공개 글/);
   await assert.rejects(html('posts/private/index.html'), { code: 'ENOENT' });
   assert.match(await html('search/index.html'), /아직 공개한 글이 없습니다/);
+  await assert.rejects(html('pagefind/pagefind.js'), { code: 'ENOENT' });
   const emptyArchive = await html('archive/index.html');
   assert.match(emptyArchive, /아직 공개한 글이 없습니다\./);
   assert.doesNotMatch(emptyArchive, /<h[23]\b|href="\/posts\//);
@@ -105,11 +107,12 @@ a + b
 
 <iframe title="연구 일정" src="about:blank" width="800" height="240"></iframe>
 `);
+  const blogUrl = 'https://blog.example.test';
   await configureSite({
     name: '테스트 블로그',
     description: '사이트 기본 설명',
     lang: 'ko-KR',
-    url: 'https://blog.example.test',
+    url: blogUrl,
     author: '테스트 작성자',
     socialImage: { path: '/social-card.png?edition=2', alt: '테스트 표지' },
     socialLinks: [
@@ -149,7 +152,8 @@ a + b
       const { urlset } = await readSitemap(loc);
       listed.push(...urlset.url.map(({ loc }) => loc));
     }
-    const published = await Array.fromAsync(glob('**/index.html', { cwd: path.join(root, 'dist') }),
+    assert.deepEqual(listed.filter((url) => new URL(url).pathname.startsWith('/posts/')), [`${previewSite}/posts/revised/`]);
+    const published = await Array.fromAsync(glob('**/index.html', { cwd: dist }),
       async (file) => querySelector(parse(await html(file)), 'link[rel="canonical"]').attributes.href);
     assert.deepEqual(listed.sort(), published.sort());
   });
@@ -164,6 +168,7 @@ a + b
     `---
 title: 최신 글
 date: "2026-02-01"
+draft: false
 description: 최신 글 요약
 tags: [" Markdown ", Astro, astro]
 categories: [" 개발 노트 ", Dev]
@@ -214,20 +219,21 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   assert.match(second, /href="\/posts\/old\/"/);
   assert.doesNotMatch(second, /최신 글|비공개 글/);
 
+  const publishedPaths = ['/posts/notes/recent/', '/posts/old/', '/posts/winter-note/', '/posts/revised/'];
+  await t.test('generates a detail page for every published post and none for drafts', async () => {
+    const files = await Array.fromAsync(glob('posts/**/*.html', { cwd: dist }));
+    assert.deepEqual(files.sort(), publishedPaths.map((url) => path.join(url.slice(1), 'index.html')).sort());
+  });
+
   await t.test('publishes all public posts in a single RSS feed in publication order', async () => {
     const rss = await readFeed();
     assert.equal(rss['@_version'], '2.0');
     const { title, description, link, language, item: items } = rss.channel;
     assert.equal(title, '테스트 블로그');
     assert.equal(description, '사이트 기본 설명');
-    assert.equal(link, 'https://blog.example.test/');
+    assert.equal(link, `${blogUrl}/`);
     assert.equal(language, 'ko-KR');
-    assert.deepEqual(items.map((item) => item.link), [
-      'https://blog.example.test/posts/notes/recent/',
-      'https://blog.example.test/posts/old/',
-      'https://blog.example.test/posts/winter-note/',
-      'https://blog.example.test/posts/revised/',
-    ]);
+    assert.deepEqual(items.map((item) => item.link), publishedPaths.map((pathname) => `${blogUrl}${pathname}`));
     assert.equal(items[0].title, '최신 글');
     assert.equal(items[0].pubDate, 'Sun, 01 Feb 2026 00:00:00 GMT');
     assert.equal(items[0].description, '최신 글 요약');
@@ -344,17 +350,49 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   const origin = server.urls.local[0];
   const observationCode = "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };";
 
-  await t.test('publishes social cards and JSON-LD in the static head', async () => {
+  await t.test('resolves internal links and their fragments on published pages', async () => {
+    const links = new Map();
+    for await (const file of glob('**/index.html', { cwd: dist })) {
+      const source = new URL(file.split(path.sep).join('/').replace(/index\.html$/, ''), blogUrl);
+      for (const { attributes: { href } } of querySelectorAll(parse(await html(file)), 'a[href]')) {
+        const target = new URL(href, source);
+        if (target.origin === source.origin) links.set(target.href, source.pathname);
+      }
+    }
+    const previewOrigin = new URL(origin).origin;
+    for (const [href, source] of links) {
+      const { pathname, search, hash } = new URL(href);
+      const response = await fetch(`${previewOrigin}${pathname}${search}`, {
+        method: hash ? 'GET' : 'HEAD', redirect: 'manual',
+      });
+      const message = `${source} links to ${href}`;
+      assert.equal(response.status, 200, message);
+      if (hash) {
+        const id = decodeURIComponent(hash.slice(1));
+        const targets = querySelectorAll(parse(await response.text()), '[id]');
+        assert.ok(targets.some((node) => node.attributes.id === id), message);
+      }
+    }
+  });
+
+  await t.test('publishes page-specific metadata, social cards, and JSON-LD in the static head', async () => {
     const image = 'https://blog.example.test/social-card.png?edition=2';
-    for (const [page, pathname, title, description, type] of [
-      [home, '/', '글 목록', '사이트 기본 설명', 'WebSite'],
-      [second, '/2/', '글 목록 · 2페이지', '사이트 기본 설명', 'WebPage'],
-      [await html('about/index.html'), '/about/', '작성자 노트', '연구 활동 소개', 'WebPage'],
-      [article, '/posts/notes/recent/', '최신 글', '최신 글 요약', 'BlogPosting'],
+    for (const [pathname, title, description, type] of [
+      ['/', '글 목록', '사이트 기본 설명', 'WebSite'],
+      ['/2/', '글 목록 · 2페이지', '사이트 기본 설명', 'WebPage'],
+      ['/about/', '작성자 노트', '연구 활동 소개', 'WebPage'],
+      ['/search/', '글 검색', '사이트 기본 설명', 'WebPage'],
+      ['/archive/', '아카이브', '사이트 기본 설명', 'WebPage'],
+      ['/tags/Markdown/2/', '태그: Markdown · 2페이지', '사이트 기본 설명', 'WebPage'],
+      ['/categories/개발 노트/2/', '카테고리: 개발 노트 · 2페이지', '사이트 기본 설명', 'WebPage'],
+      ['/posts/notes/recent/', '최신 글', '최신 글 요약', 'BlogPosting'],
     ]) {
-      const head = querySelector(parse(page), 'head');
-      const url = `https://blog.example.test${pathname}`;
+      const head = querySelector(parse(await html(`${pathname.slice(1)}index.html`)), 'head');
+      const url = new URL(pathname, blogUrl).href;
       const pageTitle = `${title} | 테스트 블로그`;
+      assert.deepEqual(querySelectorAll(head, 'title').map(textContent), [pageTitle], pathname);
+      assert.equal(querySelector(head, 'meta[name="description"]')?.attributes.content, description, pathname);
+      assert.deepEqual(querySelectorAll(head, 'link[rel="canonical"]').map((tag) => tag.attributes.href), [url], pathname);
       const values = (key) => {
         const attr = key.startsWith('twitter:') ? 'name' : 'property';
         return querySelectorAll(head, `meta[${attr}="${key}"]`).map((tag) => tag.attributes.content);
@@ -797,8 +835,10 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       ['Almanac', [['/posts/old/', almanacTitle]]],
       ['수정한', [['/posts/revised/', '최근에 수정한 글']]],
       ['고드름', [['/posts/notes/recent/', '최신 글']]],
+      ['관측소', [['/posts/notes/recent/', '최신 글'], ['/posts/winter-note/', '한겨울 기록']]],
       ['backpressure', [['/posts/old/', almanacTitle]]],
       ['station', [['/posts/winter-note/', '한겨울 기록']]],
+      ['비공개', []],
       ['초안입니다', []],
       ['아카이브', []],
       ['목차', []],
@@ -810,7 +850,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     ]) {
       const { results } = await pagefind.search(term);
       const matches = await Promise.all(results.map((result) => result.data()));
-      assert.deepEqual(matches.map(({ url, meta }) => [url, meta.title]), expected, term);
+      const hits = matches.map(({ url, meta }) => [url, meta.title]);
+      assert.deepEqual(hits.sort(([a], [b]) => a.localeCompare(b)), expected, term);
     }
   });
 
@@ -925,8 +966,6 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       [article, '/posts/notes/recent/'],
       [await html('about/index.html'), '/about/'],
     ]) {
-      const canonical = `https://blog.example.test${pathname}`;
-      assert.ok(page.includes(`<link rel="canonical" href="${canonical}">`), canonical);
       assert.match(page, /<html lang="ko-KR">/);
       const document = parse(page);
       assert.equal(feedHref(document), 'https://blog.example.test/rss.xml');
