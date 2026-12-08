@@ -29,23 +29,27 @@ const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
   description={post.data.description}
   author={post.data.author}
 >
-  <article>
+  <article class="post-reading">
     <header>
       <PostSummary data={post.data} readingMinutes={readingMinutes} />
     </header>
     {outline.length > 0 && (
       <nav class="post-outline" aria-label="목차">
-        <strong>목차</strong>
-        <PostOutline items={outline} />
+        <details open>
+          <summary>목차</summary>
+          <PostOutline items={outline} />
+        </details>
       </nav>
     )}
     <div class="prose" data-pagefind-body><Content /></div>
+    <footer>
+      {relatedPosts.length > 0 && (
+        <section>
+          <h2>관련 글</h2>
+          <PostList posts={relatedPosts} compact />
+        </section>
+      )}
+      <p><a href="/">글 목록으로</a></p>
+    </footer>
   </article>
-  {relatedPosts.length > 0 && (
-    <section>
-      <h2>관련 글</h2>
-      <PostList posts={relatedPosts} compact />
-    </section>
-  )}
-  <p><a href="/">글 목록으로</a></p>
 </Layout>
