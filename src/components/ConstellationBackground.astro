@@ -225,8 +225,8 @@
     to { transform: scale(1); }
   }
   @keyframes constellation-glint {
-    0%, 63%, 100% { opacity: 0; }
-    26% { opacity: .75; }
+    from { opacity: 0; }
+    26% { opacity: var(--glint-peak); }
   }
   @keyframes constellation-edge {
     from { opacity: 0; }

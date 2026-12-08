@@ -32,8 +32,9 @@ test('constellation charts stay in bounds and connect only to earlier stars', ()
   }
   for (const { name, stars } of constellations) {
     const linked = new Set();
-    for (const [index, [x, y, magnitude, connectsTo]] of stars.entries()) {
+    for (const [index, [x, y, magnitude, connectsTo, colorIndex]] of stars.entries()) {
       assert.ok([x, y].every((p) => p >= 0 && p <= 100) && Number.isFinite(magnitude), name);
+      assert.ok(colorIndex === undefined || Number.isFinite(colorIndex), name);
       for (const earlier of connectsTo) {
         assert.ok(Number.isInteger(earlier) && earlier >= 0 && earlier < index, name);
         linked.add(earlier).add(index);

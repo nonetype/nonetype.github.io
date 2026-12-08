@@ -4,8 +4,8 @@ import { constellations } from '../src/lib/constellations.ts';
 const wide = { width: 1680, height: 820 };
 const chart = 'constellation-background svg';
 
-async function openPost(t, browser, origin, random, colorScheme = 'dark') {
-  const page = await browser.newPage({ viewport: wide, colorScheme, reducedMotion: 'no-preference' });
+async function openPost(t, browser, origin, random, colorScheme = 'dark', deviceScaleFactor = 1) {
+  const page = await browser.newPage({ viewport: wide, colorScheme, reducedMotion: 'no-preference', deviceScaleFactor });
   t.after(() => page.close());
   page.setDefaultTimeout(5000);
   await page.addInitScript((value) => { Math.random = () => value; }, random);
@@ -73,6 +73,46 @@ function sampleDrawing(svg) {
   return { lights, lines: frames.map((frame) => frame.lines), heldFrames, holdTime, fading };
 }
 
+async function sampleStarlight({ png, points, scale }) {
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  const { data } = ctx.getImageData(0, 0, image.width, image.height);
+  const [paperR, paperG, paperB] = data;
+  const percentile = (values, p) => values.sort((a, b) => a - b)[Math.floor(p * (values.length - 1))];
+  return points.map(({ x, y }) => {
+    const center = [], shoulder = [], nearWing = [], farWing = [];
+    let redMinusBlue = 0;
+    let shoulderLight = 0;
+    for (let row = Math.floor(y - 4 * scale); row < y + 4 * scale; row++) {
+      for (let col = Math.floor(x - 4 * scale); col < x + 4 * scale; col++) {
+        const r = Math.hypot(col + 0.5 - x, row + 0.5 - y) / scale;
+        const pixel = 4 * (row * image.width + col);
+        const red = data[pixel] - paperR;
+        const green = data[pixel + 1] - paperG;
+        const blue = data[pixel + 2] - paperB;
+        const light = (red + green + blue) / 3;
+        if (r < 0.4) center.push(light);
+        if (r >= 0.5 && r < 1) {
+          shoulder.push(light);
+          redMinusBlue += red - blue;
+          shoulderLight += light;
+        }
+        if (r >= 2.4 && r < 2.8) nearWing.push(light);
+        if (r >= 3.4 && r < 3.8) farWing.push(light);
+      }
+    }
+    // At the same radius, rays lift the brightest pixels above the surrounding halo.
+    return { warmth: redMinusBlue / shoulderLight, center: percentile(center, 0.5), shoulder: percentile(shoulder, 0.5),
+      wing: percentile(nearWing, 0.5), ray: percentile(nearWing, 0.95), tip: percentile(farWing, 0.95) };
+  });
+}
+
 export async function testConstellations(t, browser, origin) {
   await t.test('draws one constellation outside the post, holds it, fades it and waits again', async (t) => {
     const page = await openPost(t, browser, origin, 0);
@@ -135,6 +175,49 @@ export async function testConstellations(t, browser, origin) {
     await page.clock.fastForward(1500);
     await svg.waitFor();
     assert.equal(await svg.count(), 1);
+  });
+
+  await t.test('holds colored starlight and tapered rays on Orion’s lead and bright companion', async (t) => {
+    const orion = constellations.findIndex(({ name }) => name === 'Orion');
+    const [rigel, betelgeuse] = constellations[orion].stars.toSorted((a, b) => a[2] - b[2]);
+    const density = 5;
+    const page = await openPost(t, browser, origin, (orion + 0.5) / constellations.length, 'dark', density);
+    const svg = page.locator(chart);
+    await page.clock.fastForward(20_000);
+    const { clip, points, scale, formed } = await svg.evaluate((svg, stars) => {
+      const animations = svg.getAnimations({ subtree: true });
+      const fade = animations.find((animation) => animation.effect.target === svg);
+      const time = fade.effect.getTiming().delay - 1000;
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = time;
+      }
+      const edges = [...svg.querySelectorAll('.constellation-edge')];
+      const formed = getComputedStyle(svg).opacity === '1' && edges.length > 0 &&
+        edges.every((edge) => parseFloat(getComputedStyle(edge).strokeDashoffset) === 0);
+      for (const edge of edges) edge.style.visibility = 'hidden';
+      const { left, top, right, bottom } = svg.getBoundingClientRect();
+      const x = Math.floor(left), y = Math.floor(top);
+      const clip = { x, y, width: Math.ceil(right) - x, height: Math.ceil(bottom) - y };
+      const matrix = svg.getScreenCTM();
+      const points = stars.map(([sx, sy]) => {
+        const point = new DOMPoint(sx, sy).matrixTransform(matrix);
+        return { x: point.x - x, y: point.y - y };
+      });
+      return { clip, points, scale: Math.hypot(matrix.a, matrix.b), formed };
+    }, [rigel.slice(0, 2), betelgeuse.slice(0, 2)]);
+    assert.ok(formed, 'capture the completed figure before it fades');
+    const png = (await page.screenshot({ clip })).toString('base64');
+    const [cool, warm] = await page.evaluate(sampleStarlight, {
+      png, points: points.map(({ x, y }) => ({ x: x * density, y: y * density })), scale: scale * density,
+    });
+    assert.ok(cool.warmth < -0.03 && warm.warmth > 0.03,
+      `Rigel should appear cool and Betelgeuse warm (${cool.warmth}, ${warm.warmth})`);
+    for (const [name, { center, shoulder, wing, ray, tip }] of [['Rigel', cool], ['Betelgeuse', warm]]) {
+      assert.ok(center > shoulder + 4 && shoulder > wing + 4, `${name} should dim away from its center`);
+      assert.ok(ray - wing > center * 0.1 && ray - tip > center * 0.08,
+        `${name} should have tapered rays visible in the hold`);
+    }
   });
 
   await t.test('cancels and restarts when theme, motion preference, available space or visibility changes', async (t) => {
