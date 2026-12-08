@@ -179,12 +179,24 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 
 [paginate]: https://docs.astro.build/en/reference/routing-reference/#paginate
 
-## 배포 결과 미리 보기
+## PR 변경 사항 검증하기
+
+PR의 최신 커밋을 체크아웃한 상태에서 다음 명령을 실행하세요.
 
 ```sh
-npm run check
-npm test
-npm run build
+npm ci
+npm run verify
+```
+
+`npm run verify`는 `npm run check`, `npm test`, `npm run build`를 순서대로 실행합니다.
+[PR 템플릿](.github/pull_request_template.md)의 로컬 검증 항목에 결과와 커밋 SHA를
+남기세요. 새 커밋을 추가하면 다시 검증하세요. PR에서는 GitHub Actions를 실행하지 않습니다.
+
+## 배포 결과 미리 보기
+
+`npm run verify`가 통과한 뒤 다음 명령을 실행하세요.
+
+```sh
 npm run preview
 ```
 
@@ -220,19 +232,22 @@ npm run preview
 기존 주소를 유지할 준비가 되기 전에는 배포를 켜지 마세요.
 
 1.  새 소스를 기존 `master`나 `gh-pages`를 덮어쓰지 않는 별도 브랜치에 두세요.
-    예를 들어 `astro-blog`를 사용할 수 있습니다.
-    [Astro Pages 워크플로](.github/workflows/astro-pages.yml)는 브랜치 푸시 때 검사하고 빌드합니다.
-    배포 브랜치를 지정하기 전에는 빌드 결과만 저장합니다.
+    예를 들어 `astro-blog`를 사용할 수 있습니다. 전환 전에는 로컬에서 `npm run verify`로
+    검증하세요.
 2.  [src/site.ts](src/site.ts)의 `url`을 배포 주소에 맞추세요.
     GitHub 기본 주소는 `https://nonetype.github.io`, 기존 맞춤 도메인은 `https://nonetype.kr`입니다.
     두 주소 모두 사용자 사이트이므로 저장소 이름을 `base`에 붙이지 않습니다.
 3.  전환할 때 기존 Jekyll 배포를 중지하고 **Settings > Pages > Source**에서
     **GitHub Actions**를 선택하세요. **Custom domain**을 앞에서 고른 주소에 맞추세요.
     `github.io` 주소만 사용하려면 기존 맞춤 도메인을 해제하세요.
-4.  **Settings > Secrets and variables > Actions > Variables**에
-    `ASTRO_PAGES_BRANCH`를 만들고 새 소스의 브랜치 이름을 넣으세요.
-    `github-pages` 환경에 브랜치 제한이 있다면 이 브랜치를 허용하세요.
+4.  새 소스가 저장소의 기본 브랜치에 있는지 확인하세요.
+    **Settings > Environments > github-pages**에서 기본 브랜치만 배포하도록 허용하세요.
+5.  **Settings > Secrets and variables > Actions > Variables**에
+    `ASTRO_PAGES_BRANCH`를 만들고 기본 브랜치 이름을 대소문자까지 일치하게 넣으세요.
 
-다음부터 지정한 브랜치에 글을 푸시하면 검사를 통과한 `dist/`를 GitHub Pages에 배포합니다.
+[Astro Pages 워크플로](.github/workflows/astro-pages.yml)는 `ASTRO_PAGES_BRANCH`에 지정된
+기본 브랜치로 푸시할 때만 `npm run verify`를 실행합니다. 검증에 성공하면 `dist/`를
+업로드하고 GitHub Pages에 배포합니다. 변수가 비어 있거나 기본 브랜치 이름과 일치하지
+않으면 빌드와 배포를 건너뜁니다. 브랜치 삭제와 태그 푸시도 게시 대상이 아닙니다.
 
 [legacy]: https://github.com/nonetype/nonetype.github.io
