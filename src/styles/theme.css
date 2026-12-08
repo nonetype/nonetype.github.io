@@ -56,6 +56,7 @@
   --post-outline-width: 12rem;
   --sidebar-width: 12rem;
   --permalink-min-width: 1.5rem;
+  --touch-target-size: 2.75rem;
   --task-marker-size: 1em;
 }
 
@@ -83,16 +84,19 @@
   --pf-skeleton-shine: var(--rule);
 }
 
-/* Pagefind resets color-scheme on its components. */
-[role="search"] > * { color-scheme: inherit; }
+/* Pagefind resets inherited properties on its component hosts. */
+[role="search"] > * {
+  color-scheme: inherit;
+  overflow-wrap: inherit;
+}
 
 * { box-sizing: border-box; }
+html, body { background-color: var(--paper); }
 
 body {
   max-width: var(--content-width);
   margin: 0 auto;
   padding: 0 var(--space-lg) var(--space-3xl);
-  background: var(--paper);
   color: var(--ink);
   font: var(--font-size-body)/var(--line-height-body) var(--body-font);
   overflow-wrap: anywhere;
@@ -236,6 +240,29 @@ time {
 
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg); }
 
+@media (max-width: 48rem), (any-pointer: coarse) {
+  nav:not(.post-outline) { row-gap: var(--space-sm); }
+  nav:not(.post-outline) > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: var(--touch-target-size);
+    min-block-size: var(--touch-target-size);
+  }
+  .theme-picker select { min-block-size: var(--touch-target-size); }
+}
+
+@media (width < 36rem) {
+  .site-header { padding-block: var(--space-sm); margin-block-end: var(--space-lg); }
+  .site-header nav {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
+    row-gap: var(--space-xs);
+  }
+  .site-header nav > a { justify-content: start; }
+}
+
 .post-reading > header {
   padding-block-end: var(--space-lg);
   border-block-end: var(--border-width) solid var(--rule);
@@ -284,8 +311,11 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg);
 }
 .post-outline li + li { margin-block-start: var(--space-xs); }
 
-@media (min-width: 64rem) {
-  body:has(.post-reading > .post-outline) {
+/* Measure the room for both rails without counting the scrollbar gutter. */
+html:has(.post-reading > .post-outline) { container: post-viewport / inline-size; }
+
+@container post-viewport (min-width: 72rem) {
+  body {
     max-width: calc(var(--content-width) + var(--post-outline-width) + var(--sidebar-width) + 2 * var(--space-xl));
   }
   .post-reading:has(> .post-outline) {
@@ -320,9 +350,10 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg);
   text-decoration-thickness: var(--underline-width-active);
 }
 
+.prose :is(img, svg, video, canvas, audio, iframe, embed, object) { max-inline-size: 100%; }
+.prose :is(img, svg, video, canvas) { block-size: auto; }
+
 .prose img {
-  max-inline-size: 100%;
-  block-size: auto;
   border-radius: var(--radius-md);
   vertical-align: middle;
 }
