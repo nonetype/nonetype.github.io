@@ -128,6 +128,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
 ![고드름 관찰 그림](./snow-depth.svg)
 
+<p id="heading:준비와-설치">관측소 연락처</p>
+
 <hgroup>
 
 ### 준비와 **설치**
@@ -235,6 +237,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     const targets = querySelectorAll(page, '[id]');
     const body = querySelector(page, '.prose');
     assert.ok(querySelector(body, 'hgroup > h3'), 'an hgroup must keep its heading as a direct child');
+    assert.equal(targets.filter(({ attributes }) => attributes.id === 'heading:준비와-설치').length, 1,
+      'the author’s fragment must not be duplicated');
     const headings = querySelectorAll(body, '[id]').filter((node) => /^h[1-6]$/.test(node.name));
     const permalinks = querySelectorAll(body, 'a[aria-label]');
     assert.equal(headings.length, links.length);

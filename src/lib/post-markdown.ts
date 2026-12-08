@@ -28,15 +28,11 @@ export const shikiConfig: ShikiConfig = {
 export const postMarkdown = satteri({
   mdastPlugins: [{
     name: 'task-labels',
-    options: { position: true },
     listItem(item, ctx) {
       const paragraph = item.children[0];
-      const offset = item.position?.start.offset;
-      if (item.checked == null || paragraph?.type !== 'paragraph' || offset === undefined) return;
-      ctx.setField(paragraph, 'children', [{
-        type: 'taskLabel', data: { hName: 'task-label', hProperties: { id: `task:${offset}` } },
-        children: paragraph.children,
-      }]);
+      if (item.checked == null || paragraph?.type !== 'paragraph') return;
+      const name = ctx.textContent(paragraph, { includeHtml: false }).trim() || '작업 항목';
+      ctx.setField(item, 'data', { hProperties: { dataTaskName: name } });
     },
   }, {
     name: 'shiki-code-fences',
@@ -50,13 +46,16 @@ export const postMarkdown = satteri({
   hastPlugins: [{
     name: 'accessible-markdown',
     element: [{
-      filter: ['task-label'],
-      visit(label, ctx) {
-        const checkbox = ctx.parent(label).children[0];
-        ctx.setField(label, 'tagName', 'span');
+      filter: ['li'],
+      visit(item, ctx) {
+        const name = item.properties.dataTaskName;
+        if (typeof name !== 'string') return;
+        const first = item.children.find((child) => child.type === 'element');
+        const checkbox = first?.tagName === 'p' ? first.children[0] : first;
         if (checkbox?.type === 'element' && checkbox.properties.type === 'checkbox') {
-          ctx.setProperty(checkbox, 'ariaLabelledBy', label.properties.id);
+          ctx.setProperty(checkbox, 'ariaLabel', name);
         }
+        ctx.setProperty(item, 'dataTaskName', null);
       },
     }, {
       filter: ['table'],
@@ -68,12 +67,17 @@ export const postMarkdown = satteri({
         });
       },
     }],
-  }, ({ fileURL }) => {
+  }, ({ fileURL, source }) => {
     if (!fileURL?.href.startsWith(postsDirectory.href)) return;
+    let labelNamespace: string;
 
     // Astro normally assigns heading IDs after user plugins.
     return [satteriHeadingIdsPlugin(), {
       name: 'post-heading-links',
+      async before() {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+        labelNamespace = `heading:${new DataView(digest).getBigUint64(0).toString(16)}:`;
+      },
       element: {
         filter: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
         visit(node, ctx) {
@@ -83,7 +87,7 @@ export const postMarkdown = satteri({
             id = `post:${id || 'heading'}`;
             ctx.setProperty(node, 'id', id);
           }
-          const textId = `heading:${id}`;
+          const textId = `${labelNamespace}${id}`;
           ctx.setProperty(node, 'tabIndex', -1);
           ctx.setProperty(node, 'ariaLabelledBy', textId);
           ctx.setField(node, 'children', [{

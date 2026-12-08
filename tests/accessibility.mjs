@@ -65,6 +65,9 @@ export async function testAccessibility(t, browser, origin) {
     const note = page.getByRole('textbox', { name: '관측 메모', exact: true });
     await page.getByText('관측 메모', { exact: true }).click();
     assert.ok(await note.evaluate((el) => el === document.activeElement));
+    await note.fill('14 cm');
+    assert.equal(await page.getByRole('checkbox', { name: '기록 보완: 관측 메모', exact: true }).count(), 1,
+      'editing a separate field must not rename the task');
     await page.setViewportSize({ width: 1280, height: 720 });
     await scroll.waitFor({ state: 'hidden', timeout: 5000 });
     await page.setViewportSize(viewport);
@@ -141,6 +144,9 @@ export async function testAccessibility(t, browser, origin) {
       const main = page.getByRole('main');
       assert.equal(await main.count(), 1, route);
       assert.equal(await main.getByRole('heading', { level: 1 }).count(), 1, route);
+      if (route === 'posts/notes/recent/') {
+        assert.equal(await main.getByRole('heading', { level: 3, name: '준비와 설치', exact: true }).count(), 1);
+      }
       if (route === 'search/') {
         await page.getByRole('searchbox').fill('Almanac');
         await page.getByRole('link', { name: /이전 글 Almanac/ }).waitFor();
