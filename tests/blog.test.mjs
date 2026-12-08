@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -105,6 +105,8 @@ a + b
   await writeFile(path.join(posts, 'old.md'),
     `---\ntitle: ${almanacTitle}\ndate: 2026-01-01\n---\n${'겨울\t관측  '.repeat(99)}Stream backpressure.\n`);
   await cp(path.join(project, 'tests/fixtures/posts'), posts, { recursive: true });
+  await appendFile(path.join(posts, 'winter-note.md'), Array.from({ length: 28 }, (_, index) =>
+    `\n## ${index + 1}일차 관측 기록\n\n북쪽 능선과 남쪽 계곡에서 잰 눈의 깊이를 비교했습니다.\n`).join(''));
   await writeFile(path.join(posts, 'notes/recent.md'),
     `---
 title: 최신 글
@@ -335,6 +337,51 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         'the date sits beside the title');
       await title.press('Enter');
       await list.waitForURL(new URL('posts/old/', origin).href);
+    });
+
+    await t.test('keeps the outline within reach while reading a long post', async (t) => {
+      const height = 640;
+      const reader = await browser.newPage({ viewport: { width: 1280, height }, javaScriptEnabled: false });
+      t.after(() => reader.close());
+      await reader.goto(new URL('posts/winter-note/', origin).href);
+      const outline = reader.getByRole('navigation', { name: '목차' });
+      const prose = reader.locator('article .prose');
+      const contents = await outline.boundingBox();
+      const body = await prose.boundingBox();
+      assert.ok(contents.x + contents.width <= body.x, 'the outline sits to the left of the text');
+
+      await prose.getByRole('heading', { name: /^14일차/ }).evaluate((heading) => heading.scrollIntoView());
+      const scrolled = await outline.boundingBox();
+      assert.ok(scrolled.y >= 0 && scrolled.y + scrolled.height <= height,
+        'the outline stays on screen in the middle of the post');
+      await outline.getByRole('link', { name: '21일차 관측 기록' }).press('Enter');
+      assert.equal(decodeURIComponent(new URL(reader.url()).hash), '#21일차-관측-기록');
+      const target = await prose.getByRole('heading', { name: /^21일차/ }).boundingBox();
+      assert.ok(target.y >= 0 && target.y + target.height <= height);
+
+      await reader.setViewportSize({ width: 320, height });
+      await reader.goto(new URL('posts/winter-note/', origin).href);
+      const narrowOutline = await outline.boundingBox();
+      const narrowBody = await prose.boundingBox();
+      assert.ok(narrowOutline.y + narrowOutline.height <= narrowBody.y, 'the narrow outline precedes the body');
+      assert.ok(narrowOutline.height < height / 2, 'a long outline leaves room to start reading');
+      const toggle = outline.getByText('목차', { exact: true });
+      await toggle.press('Enter');
+      assert.equal(await outline.getByRole('link').count(), 0, 'the reader can fold the outline');
+      await toggle.press('Enter');
+      await outline.getByRole('link', { name: '28일차 관측 기록' }).press('Enter');
+      assert.equal(decodeURIComponent(new URL(reader.url()).hash), '#28일차-관측-기록');
+
+      const image = prose.getByRole('img', { name: '북쪽 능선과 남쪽 계곡의 적설량 비교' });
+      await image.scrollIntoViewIfNeeded();
+      const aspectRatio = await image.evaluate(async (img) => {
+        await img.decode();
+        return img.naturalWidth / img.naturalHeight;
+      });
+      const diagram = await image.boundingBox();
+      assert.ok(diagram.x >= narrowBody.x && diagram.x + diagram.width <= narrowBody.x + narrowBody.width);
+      assert.ok(Math.abs(diagram.height - diagram.width / aspectRatio) < 1, 'the diagram keeps its aspect ratio');
+      assert.ok(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     });
 
     await t.test('wraps table prose without breaking labels or wide columns', async () => {
