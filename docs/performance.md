@@ -37,21 +37,39 @@ JSON-LD와 검색어 입력 후 가져오는 파일은 제외했습니다. 홈�
 
 ## 다시 측정하기
 
-`npm ci`와 `npm run build`를 실행한 뒤 `npm run preview -- --host 127.0.0.1 --port 4321`로
-미리보기를 여세요. 다른 터미널에서 `CHROME_BIN`을 Chrome 실행 파일 경로로 설정하세요.
-아래 명령은 측정에 사용한 격리 환경용입니다. 일반 데스크톱에서는 `--no-sandbox`를 빼세요.
+변경 후 체크아웃에서 기준 커밋의 작업 디렉터리를 한 번 만들고 두 버전을 빌드하세요.
 
 ```sh
-mkdir -p .astro/lighthouse
-CHROME_PATH="$CHROME_BIN" npx --yes lighthouse@13.7.0 http://127.0.0.1:4321/search/ \
-  --only-categories=performance --chrome-flags='--headless --no-sandbox --disable-dev-shm-usage' \
-  --output=json --output-path=.astro/lighthouse/search.json
-jq '.audits["resource-summary"].details.items[] | select(.resourceType == "total")' \
-  .astro/lighthouse/search.json
+git worktree add --detach ../nonetype-perf-before 39592bf
+(cd ../nonetype-perf-before && npm ci && npm run build)
+npm ci && npm run build
 ```
 
-빌드 크기는 GNU `find`로 집계할 수 있습니다.
+두 터미널에서 각각 `npm run preview -- --host 127.0.0.1 --port 4321`을 기준 디렉터리에서,
+`npm run preview -- --host 127.0.0.1 --port 4322`를 변경 후 디렉터리에서 실행하세요.
+다음 명령은 변경 후 디렉터리의 세 번째 터미널에서 실행합니다. `CHROME_BIN`은 로컬 Chrome 실행 파일 경로입니다.
+아래 플래그는 측정에 사용한 격리 환경용입니다. 일반 데스크톱에서는 `--no-sandbox`를 빼세요.
 
 ```sh
-find dist -type f -printf '%s\n' | awk '{ bytes += $1 } END { print bytes }'
+set -e
+export CHROME_PATH="${CHROME_BIN:?CHROME_BIN must point to Chrome}"
+out=.astro/lighthouse
+mkdir -p "$out"
+for run in 1 2 3 4 5; do
+  for side in before after; do
+    port=4321
+    if [ "$side" = after ]; then port=4322; fi
+    npx --yes lighthouse@13.7.0 "http://127.0.0.1:$port/search/" \
+      --quiet --only-categories=performance --chrome-flags='--headless --no-sandbox --disable-dev-shm-usage' \
+      --output=json --output-path="$out/search-$side-$run.json"
+  done
+done
+```
+
+[측정 결과 집계 도구](performance-report.mjs)에 각 버전의 `dist`와 보고서 5개를 넘기세요.
+`median`은 첫 표의 중앙값이고, 나머지 값은 두 번째 표의 압축 전 바이트 수입니다.
+
+```sh
+node docs/performance-report.mjs ../nonetype-perf-before/dist "$out"/search-before-[1-5].json
+node docs/performance-report.mjs dist "$out"/search-after-[1-5].json
 ```
