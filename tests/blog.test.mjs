@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { parse } from 'ultrahtml';
 import { querySelector, querySelectorAll } from 'ultrahtml/selector';
 import { site } from '../src/site.ts';
+import { testAccessibility } from './accessibility.mjs';
 
 const textContent = (node) => node.children?.map(textContent).join('') ?? node.value;
 const project = fileURLToPath(new URL('../', import.meta.url));
@@ -127,7 +128,13 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
 ![고드름 관찰 그림](./snow-depth.svg)
 
+<p id="heading:준비와-설치">관측소 연락처</p>
+
+<hgroup>
+
 ### 준비와 **설치**
+
+</hgroup>
 
 ##### 세부 \`설정\`
 
@@ -229,7 +236,11 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
     const targets = querySelectorAll(page, '[id]');
     const body = querySelector(page, '.prose');
+    assert.ok(querySelector(body, 'hgroup > h3'), 'an hgroup must keep its heading as a direct child');
+    assert.equal(targets.filter(({ attributes }) => attributes.id === 'heading:준비와-설치').length, 1,
+      'the author’s fragment must not be duplicated');
     const headings = querySelectorAll(body, '[id]').filter((node) => /^h[1-6]$/.test(node.name));
+    const permalinks = querySelectorAll(body, 'a[aria-label]');
     assert.equal(headings.length, links.length);
     assert.deepEqual(headings.slice(0, 4).map(({ attributes }) => attributes.id),
       ['준비와-설치', '세부-설정', '확인', '세부-설정-1']);
@@ -238,8 +249,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.ok(id);
       assert.equal(decodeURIComponent(href), `#${id}`);
       assert.equal(targets.filter((node) => node.attributes.id === id).length, 1, id);
-      const headingLinks = querySelectorAll(headings[i], 'a[href]');
-      assert.ok(headingLinks.some((link) => decodeURIComponent(link.attributes.href) === `#${id}`), id);
+      assert.ok(permalinks.some(({ attributes }) => decodeURIComponent(attributes.href) === `#${id}` &&
+        attributes['aria-label'] === `${outline[i][1]} 고유 링크`), id);
     }
     assert.match(article, /<a href="\/about\/"[^>]*>설정<\/a>/);
   });
@@ -272,11 +283,11 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.match(table, /<th\b[^>]*>관측소<\/th>/);
     assert.match(table, /<td\b[^>]*>14 cm<\/td>/);
     assert.match(post, /<ol\b[^>]*>\s*<li\b[^>]*>적설량 측정\s*<ul\b[^>]*>\s*<li\b[^>]*>눈금자를 세웁니다\.<\/li>/);
-    const tasks = [...post.matchAll(/(<input\b[^>]*\btype="checkbox"[^>]*>)\s*([^<]+)<\/li>/g)];
-    assert.deepEqual(tasks.map(([, input, label]) =>
-      [label.trim(), /\bchecked\b/.test(input), /\bdisabled\b/.test(input)]), [
-      ['눈금 확인', true, true], ['사진 정리', false, true],
-    ]);
+    const body = parse(post);
+    assert.ok(!querySelector(body, 'label label'), 'author-supplied field labels must not be nested');
+    const boxes = querySelectorAll(body, '.task-list-item input[type="checkbox"]');
+    assert.deepEqual(boxes.map(({ attributes }) => ['checked' in attributes, 'disabled' in attributes]),
+      [[true, true], [false, true], [false, true], [false, true]]);
     assert.match(post, /<blockquote>\s*<p>바람이 약한 곳에서 측정했습니다\.<\/p>/);
     assert.match(post, /<a\b[^>]*href="\/about\/"[^>]*>관측자 정보<\/a>/);
     assert.match(post, /<del>밀리미터<\/del>/);
@@ -315,6 +326,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       permissions: ['clipboard-read', 'clipboard-write'],
     });
 
+    await t.test('accessible browsing', (t) => testAccessibility(t, browser, origin));
+
     const paperColor = (view) => view.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
 
     await t.test('follows the system palette and remembers the selected theme on another page', async (t) => {
@@ -351,32 +364,6 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(await picker(search).inputValue(), 'system');
       await search.emulateMedia({ colorScheme: 'dark' });
       assert.equal(await paperColor(search), dark);
-    });
-
-    await t.test('keeps tag links readable on both page backgrounds', async (t) => {
-      const reader = await browser.newPage();
-      t.after(() => reader.close());
-      await reader.goto(origin);
-      const tag = reader.getByRole('main').getByRole('link', { name: 'Markdown', exact: true });
-      for (const colorScheme of ['light', 'dark']) {
-        await reader.emulateMedia({ colorScheme });
-        const contrast = await tag.evaluate((link) => {
-          const pixel = document.createElement('canvas').getContext('2d');
-          const luminance = (color) => {
-            pixel.fillStyle = color;
-            pixel.fillRect(0, 0, 1, 1);
-            const [r, g, b] = Array.from(pixel.getImageData(0, 0, 1, 1).data, (byte) => {
-              const v = byte / 255;
-              return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-            });
-            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-          };
-          const paper = luminance(getComputedStyle(document.body).backgroundColor);
-          const ink = luminance(getComputedStyle(link).color);
-          return (Math.max(paper, ink) + 0.05) / (Math.min(paper, ink) + 0.05);
-        });
-        assert.ok(contrast >= 4.5, `${colorScheme} tag contrast is ${contrast.toFixed(2)}:1; expected at least 4.5:1`);
-      }
     });
 
     await t.test('follows system changes without JavaScript and switches when storage is blocked', async (t) => {
@@ -512,7 +499,12 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         'the outline stays on screen in the middle of the post');
       await outline.getByRole('link', { name: '21일차 관측 기록' }).press('Enter');
       assert.equal(decodeURIComponent(new URL(reader.url()).hash), '#21일차-관측-기록');
-      const target = await prose.getByRole('heading', { name: /^21일차/ }).boundingBox();
+      const heading = prose.getByRole('heading', { name: '21일차 관측 기록', exact: true });
+      assert.ok(await heading.count(), 'the heading name excludes the permalink');
+      assert.ok(await heading.evaluate((el) => el.matches(':focus-visible')));
+      await reader.keyboard.press('Tab');
+      assert.ok(await prose.getByRole('link', { name: '21일차 관측 기록 고유 링크' }).evaluate((el) => el === document.activeElement));
+      const target = await heading.boundingBox();
       assert.ok(target.y >= 0 && target.y + target.height <= height);
 
       await reader.setViewportSize({ width: 768, height });
@@ -590,16 +582,18 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     });
 
     await t.test('copies only the chosen block with its original spacing', async () => {
-      const buttons = page.getByRole('button', { name: /복사/ });
+      const blocks = page.getByRole('figure').filter({ has: page.getByRole('button', { name: '코드 복사' }) });
       const snippets = [
         observationCode,
         '  북쪽 <능선> & 계곡\n\n    14 cm\n',
         '능선 관측 종료',
       ];
-      assert.equal(await buttons.count(), snippets.length);
+      assert.equal(await blocks.count(), snippets.length);
       for (const [i, snippet] of snippets.entries()) {
-        await buttons.nth(i).press('Enter');
+        const block = blocks.nth(i);
+        await block.getByRole('button').press('Enter');
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), snippet);
+        await block.getByRole('status').filter({ hasText: '복사했습니다.' }).waitFor();
       }
     });
 
@@ -790,6 +784,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       [home, '/'],
       [second, '/2/'],
       [article, '/posts/notes/recent/'],
+      [await html('about/index.html'), '/about/'],
     ]) {
       const canonical = `https://blog.example.test${pathname}`;
       assert.ok(page.includes(`<link rel="canonical" href="${canonical}">`), canonical);
@@ -798,6 +793,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.ok(querySelector(document, 'a[href="#main"]') && querySelector(document, 'main#main'));
       const menu = querySelector(document, 'header nav[aria-label="주 메뉴"]');
       assert.ok(menu);
+      const current = querySelectorAll(menu, 'a[aria-current="page"]').map((link) => link.attributes.href);
+      assert.deepEqual(current, ['/', '/about/'].includes(pathname) ? [pathname] : []);
       assert.deepEqual(querySelectorAll(menu, 'a').map(linkPair), [
         ['/', '테스트 블로그'], ['/tags/', '태그 목록'], ['/categories/', '카테고리 목록'],
         ['/archive/', '아카이브'], ['/search/', '검색'], ['/about/', '작성자 소개'],

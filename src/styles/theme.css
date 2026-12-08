@@ -70,7 +70,7 @@
   }
 }
 
-[role="search"] {
+.post-search {
   --pf-background: var(--paper);
   --pf-text: var(--ink);
   --pf-text-secondary: var(--muted);
@@ -85,10 +85,12 @@
 }
 
 /* Pagefind resets inherited properties on its component hosts. */
-[role="search"] > * {
+.post-search > * {
   color-scheme: inherit;
   overflow-wrap: inherit;
 }
+
+.post-search pagefind-input { --pf-border: var(--muted); }
 
 * { box-sizing: border-box; }
 html, body { background-color: var(--paper); }
@@ -103,21 +105,16 @@ body {
 }
 
 a { color: var(--accent); text-underline-offset: var(--underline-offset); }
-a:focus-visible {
-  outline: var(--border-width-strong) solid var(--accent);
-  outline-offset: var(--focus-offset);
-}
-.post-outline summary:focus-visible,
-.theme-picker select:focus-visible,
-.code-block button:focus-visible {
+:focus-visible {
   outline: var(--border-width-strong) solid var(--accent);
   outline-offset: var(--focus-offset-compact);
 }
+a:focus-visible { outline-offset: var(--focus-offset); }
 h1, h2, h3 { line-height: var(--line-height-heading); word-break: keep-all; }
 h1 { font-size: var(--font-size-title); }
 
 .skip-link { position: absolute; top: 0; transform: translateY(-120%); }
-.skip-link:focus { transform: none; background: var(--paper); }
+.skip-link:focus { top: var(--space-sm); z-index: 1; transform: none; background: var(--paper); }
 .site-header {
   display: flex;
   flex-wrap: wrap;
@@ -133,6 +130,8 @@ h1 { font-size: var(--font-size-title); }
   color: var(--ink);
   text-decoration: none;
 }
+
+.site-header a[aria-current="page"] { text-decoration: underline var(--underline-width-active); }
 
 .theme-picker { color: var(--muted); font-size: var(--font-size-meta); }
 .theme-picker select {
@@ -310,6 +309,8 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg);
   padding-inline-end: var(--space-sm);
 }
 .post-outline li + li { margin-block-start: var(--space-xs); }
+.post-outline li > a { display: block; padding-block: var(--space-xs); }
+.post-outline a:focus-visible { outline-offset: var(--focus-offset-compact); }
 
 /* Measure the room for both rails without counting the scrollbar gutter. */
 html:has(.post-reading > .post-outline) { container: post-viewport / inline-size; }
@@ -379,7 +380,7 @@ html:has(.post-reading > .post-outline) { container: post-viewport / inline-size
   color: var(--muted);
 }
 
-.prose pre, .prose table {
+.prose pre, .prose table, .table-scroll {
   max-inline-size: 100%;
   margin-block: var(--space-lg);
   overflow-x: auto;
@@ -388,6 +389,7 @@ html:has(.post-reading > .post-outline) { container: post-viewport / inline-size
 }
 
 .prose table { display: block; border-collapse: collapse; }
+.table-scroll > table { display: table; overflow: visible; margin: 0; }
 .prose th, .prose td {
   padding: var(--space-row-inset) var(--space-cell-inline);
   border: var(--border-width) solid var(--rule);
@@ -426,7 +428,7 @@ html:has(.post-reading > .post-outline) { container: post-viewport / inline-size
 
 .code-block button {
   padding: var(--padding-code-button);
-  border: var(--border-width) solid var(--rule);
+  border: var(--border-width) solid var(--muted);
   border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--accent);
