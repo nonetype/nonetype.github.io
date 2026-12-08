@@ -348,8 +348,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const prose = reader.locator('article .prose');
       const contents = await outline.boundingBox();
       const body = await prose.boundingBox();
-      assert.ok(contents.x >= body.x + body.width || contents.x + contents.width <= body.x,
-        'the outline sits beside, not on top of, the text');
+      assert.ok(contents.x + contents.width <= body.x, 'the outline sits to the left of the text');
 
       await prose.getByRole('heading', { name: /^14일차/ }).evaluate((heading) => heading.scrollIntoView());
       const scrolled = await outline.boundingBox();

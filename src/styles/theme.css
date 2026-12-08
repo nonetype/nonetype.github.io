@@ -75,6 +75,11 @@ a:focus-visible {
   outline: var(--border-width-strong) solid var(--accent);
   outline-offset: var(--focus-offset);
 }
+.post-outline summary:focus-visible,
+.code-block button:focus-visible {
+  outline: var(--border-width-strong) solid var(--accent);
+  outline-offset: var(--focus-offset-compact);
+}
 h1, h2, h3 { line-height: var(--line-height-heading); word-break: keep-all; }
 h1 { font-size: var(--font-size-title); }
 
@@ -223,10 +228,6 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg);
   line-height: var(--line-height-compact);
 }
 .post-outline summary { font-weight: var(--font-weight-bold); cursor: pointer; }
-.post-outline summary:focus-visible {
-  outline: var(--border-width-strong) solid var(--accent);
-  outline-offset: var(--focus-offset-compact);
-}
 .post-outline ol { margin: 0; padding-inline-start: var(--space-outline-indent); }
 .post-outline ol ol { padding-inline-start: var(--space-md); }
 .post-outline details > ol {
@@ -355,11 +356,6 @@ nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg);
   color: var(--accent);
   font: inherit;
   cursor: pointer;
-}
-
-.code-block button:focus-visible {
-  outline: var(--border-width-strong) solid var(--accent);
-  outline-offset: var(--focus-offset-compact);
 }
 
 .code-block > pre {
