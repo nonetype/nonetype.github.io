@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { preview } from 'astro';
 import astro from 'astro/package.json' with { type: 'json' };
+import { XMLParser } from 'fast-xml-parser';
 import { chromium } from 'playwright-core';
 import { parse } from 'ultrahtml';
 import { querySelector, querySelectorAll } from 'ultrahtml/selector';
@@ -40,7 +41,13 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const posts = path.join(root, 'src/content/posts');
   await mkdir(path.join(posts, 'notes'), { recursive: true });
   const html = (name) => readFile(path.join(root, 'dist', name), 'utf8');
-  const rebuild = () => execFileSync(process.execPath, [cli, 'build'], { cwd: root, stdio: 'pipe' });
+  const readFeed = async () => {
+    const xml = await readFile(path.join(root, 'dist/rss.xml'), 'utf8');
+    return new XMLParser({ ignoreAttributes: false }).parse(xml).rss;
+  };
+  const feedHref = (document) =>
+    querySelector(document, 'head link[rel="alternate"][type="application/rss+xml"]')?.attributes.href;
+  const rebuild = (...args) => execFileSync(process.execPath, [cli, 'build', ...args], { cwd: root, stdio: 'pipe' });
 
   await writeFile(path.join(root, 'src/pages/frontmatter.json.js'), `
     import { getCollection } from 'astro:content';
@@ -60,6 +67,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     assert.equal(querySelector(head, 'meta[property="og:locale"]'), undefined, lang);
     assert.equal(structuredData(head).inLanguage, lang);
   }
+  assert.equal((await readFeed()).channel.item, undefined);
   const empty = await html('index.html');
   assert.match(empty, /<main\b/);
   assert.match(empty, /아직 공개한 글이 없습니다\./);
@@ -110,11 +118,13 @@ a + b
     ],
     pageSize: 1,
   });
-  const literalDescription = 'HTML에서 "</script>"와 &를 표기하는 법';
+  const literalDescription = 'HTML에서 <T>, "</script>", &amp;를 표기하는 법';
   await writeFile(path.join(posts, 'revised.md'),
     `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
-  rebuild();
+  rebuild('--site', 'https://preview.example.test');
   const single = await html('index.html');
+  assert.equal(feedHref(parse(single)), 'https://preview.example.test/rss.xml');
+  assert.equal((await readFeed()).channel.item.link, 'https://preview.example.test/posts/revised/');
   assert.match(single, /href="\/posts\/revised\/"/);
   assert.doesNotMatch(single, /aria-label="글 목록 페이지"|아직 공개한 글이 없습니다/);
   assert.doesNotMatch(await html('posts/revised/index.html'), /목차|관련 글|비공개 글/);
@@ -178,6 +188,25 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   assert.doesNotMatch(home, /이전 글|비공개 글/);
   assert.match(second, /href="\/posts\/old\/"/);
   assert.doesNotMatch(second, /최신 글|비공개 글/);
+
+  await t.test('publishes all public posts in a single RSS feed in publication order', async () => {
+    const rss = await readFeed();
+    assert.equal(rss['@_version'], '2.0');
+    const { title, description, link, language, item: items } = rss.channel;
+    assert.equal(title, '테스트 블로그');
+    assert.equal(description, '사이트 기본 설명');
+    assert.equal(link, 'https://blog.example.test/');
+    assert.equal(language, 'ko-KR');
+    assert.deepEqual(items.map((item) => item.link), [
+      'https://blog.example.test/posts/notes/recent/',
+      'https://blog.example.test/posts/old/',
+      'https://blog.example.test/posts/winter-note/',
+      'https://blog.example.test/posts/revised/',
+    ]);
+    assert.equal(items[0].title, '최신 글');
+    assert.equal(items[0].pubDate, 'Sun, 01 Feb 2026 00:00:00 GMT');
+    assert.equal(items[0].description, '최신 글 요약');
+  });
 
   await t.test('shows page numbers and links only to adjacent pages', () => {
     for (const [index, page] of [home, second, third, last].entries()) {
@@ -402,6 +431,13 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     const page = await browser.newPage({
       viewport: { width: 360, height: 720 },
       permissions: ['clipboard-read', 'clipboard-write'],
+    });
+
+    await t.test('preserves literal summary text in RSS readers that render HTML', async () => {
+      const summary = (await readFeed()).channel.item.at(-1).description;
+      const visibleText = await page.evaluate((html) =>
+        new DOMParser().parseFromString(html, 'text/html').body.textContent, summary);
+      assert.equal(visibleText, literalDescription);
     });
 
     await t.test('accessible browsing', (t) => testAccessibility(t, browser, origin));
@@ -868,6 +904,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.ok(page.includes(`<link rel="canonical" href="${canonical}">`), canonical);
       assert.match(page, /<html lang="ko-KR">/);
       const document = parse(page);
+      assert.equal(feedHref(document), 'https://blog.example.test/rss.xml');
       assert.ok(querySelector(document, 'a[href="#main"]') && querySelector(document, 'main#main'));
       const menu = querySelector(document, 'header nav[aria-label="주 메뉴"]');
       assert.ok(menu);
