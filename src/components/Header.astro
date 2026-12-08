@@ -4,4 +4,12 @@ import Navigation from './Navigation.astro';
 
 <header class="site-header">
   <Navigation />
+  <label class="theme-picker" hidden>
+    화면 테마
+    <select autocomplete="off">
+      <option value="system">시스템</option>
+      <option value="light">라이트</option>
+      <option value="dark">다크</option>
+    </select>
+  </label>
 </header>
