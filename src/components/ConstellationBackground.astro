@@ -194,6 +194,7 @@
     transform-origin: center;
   }
   constellation-background .star-core { animation-name: constellation-core; }
+  constellation-background .star-lead { --core-peak-scale: 1.32; }
   constellation-background .star-halo {
     --halo-peak: 0.42;
     animation-name: constellation-halo;
@@ -216,7 +217,7 @@
 
   @keyframes constellation-core {
     from { opacity: 0; transform: scale(.68); }
-    28% { opacity: var(--core-peak); transform: scale(1.16); }
+    28% { opacity: var(--core-peak); transform: scale(var(--core-peak-scale, 1.16)); }
     to { transform: scale(1); }
   }
   @keyframes constellation-halo {

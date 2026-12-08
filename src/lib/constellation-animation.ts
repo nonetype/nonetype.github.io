@@ -1,8 +1,8 @@
 import { constellations, type Star } from './constellations';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const LEAD_MS = 1320;
-const GROUP_ONSET_MS = 340;
+const LEAD_MS = 1800;
+const GROUP_ONSET_MS = 1200;
 const GROUP_MS = 1180;
 const WING_COLOR = { blue: '#c9dfff', neutral: 'currentColor', cream: '#ffe7cb', amber: '#ffd0aa' };
 
@@ -66,11 +66,11 @@ function starGlyph([x, y, magnitude, , colorIndex]: Star, lead: boolean, prefix:
     const rays = svgNode('use', {
       class: 'star-glint', href: `#${prefix}-rays`, opacity: strength, transform: `scale(${0.44 + 0.93 * light})`,
     });
-    rays.style.setProperty('--glint-peak', String(lead ? 0.84 : strength + 0.12 * rayLight));
+    rays.style.setProperty('--glint-peak', String(lead ? 0.92 : strength + 0.12 * rayLight));
     star.append(rays);
   }
   const core = svgNode('circle', { class: 'star-core', r: radius, fill: profile, opacity: 0.33 + 0.34 * light });
-  core.style.setProperty('--core-peak', String(lead ? 0.93 + 0.04 * light : 0.51 + 0.2 * light));
+  core.style.setProperty('--core-peak', String(lead ? 1 : 0.51 + 0.2 * light));
   star.append(core);
   return star;
 }

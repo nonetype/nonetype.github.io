@@ -70,7 +70,7 @@ function sampleDrawing(svg) {
   seek(fadeTiming.delay + fadeTiming.duration / 2);
   const fading = Number(getComputedStyle(svg).opacity);
   fade.finish();
-  return { lights, lines: frames.map((frame) => frame.lines), heldFrames, holdTime, fading };
+  return { lights, lines: frames.map((frame) => frame.lines), frameMs: complete / (frames.length - 1), heldFrames, holdTime, fading };
 }
 
 async function sampleStarlight({ png, points, scale }) {
@@ -133,13 +133,15 @@ export async function testConstellations(t, browser, origin) {
     await page.setViewportSize({ width: 1472, height: wide.height });
     await t.waitFor(async () => assert.ok(await displayed.evaluate(fitsGutter), 'the same chart still fits'));
 
-    const { lights, lines, heldFrames, holdTime, fading } = await svg.evaluate(sampleDrawing);
+    const { lights, lines, frameMs, heldFrames, holdTime, fading } = await svg.evaluate(sampleDrawing);
     const { stars } = constellations[0];
     assert.equal(lights.length, stars.length);
     const [lead, ...companions] = lights.toSorted((a, b) => a.onset - b.onset);
     const [x, y] = stars.toSorted((a, b) => a[2] - b[2])[0];
     assert.ok(Math.hypot(lead.x - x, lead.y - y) < 0.01, 'the brightest catalog star lights first');
-    assert.ok(lead.onset > 0 && lead.onset < companions[0].onset);
+    const soloMs = (companions[0].onset - lead.onset) * frameMs;
+    assert.ok(soloMs >= 1050 && soloMs <= 1350, `the lead should shine alone for about 1.2 s, got ${soloMs} ms`);
+    assert.ok(lead.onset > 0 && lead.peakAt < companions[0].onset, 'the first glint crests before the group lights up');
     assert.ok(companions.at(-1).onset - companions[0].onset <= 1, 'companions appear together');
     const peakFrames = companions.map((star) => star.peakAt);
     assert.ok(Math.max(...peakFrames) - Math.min(...peakFrames) <= 2, 'weak glints crest together');
