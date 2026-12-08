@@ -19,6 +19,45 @@ const { title, description = site.description, author = site.author } = Astro.pr
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      {
+        const key = 'nonetype-theme';
+        const rootStyle = document.documentElement.style;
+
+        const restoreTheme = () => {
+          try {
+            const saved = localStorage.getItem(key);
+            rootStyle.colorScheme = saved === 'light' || saved === 'dark' ? saved : '';
+          } catch {
+            // Browsers can deny access to localStorage.
+          }
+          return rootStyle.colorScheme || 'system';
+        };
+
+        restoreTheme();
+        document.addEventListener('DOMContentLoaded', () => {
+          const picker = document.querySelector('.theme-picker');
+          const select = picker.querySelector('select');
+          const syncThemeFromStorage = () => { select.value = restoreTheme(); };
+          syncThemeFromStorage();
+          select.addEventListener('change', () => {
+            rootStyle.colorScheme = select.value === 'system' ? '' : select.value;
+            try {
+              if (rootStyle.colorScheme) localStorage.setItem(key, rootStyle.colorScheme);
+              else localStorage.removeItem(key);
+            } catch {}
+          });
+          window.addEventListener('pageshow', (event) => {
+            if (event.persisted) syncThemeFromStorage();
+          });
+          window.addEventListener('storage', (event) => {
+            if (event.key === key || event.key === null) syncThemeFromStorage();
+          });
+          picker.hidden = false;
+        });
+      }
+    </script>
     <meta name="description" content={description} />
     <meta name="author" content={author} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />

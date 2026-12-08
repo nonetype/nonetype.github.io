@@ -313,6 +313,97 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       permissions: ['clipboard-read', 'clipboard-write'],
     });
 
+    const paperColor = (view) => view.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
+
+    await t.test('follows the system palette and remembers the selected theme on another page', async (t) => {
+      const context = await browser.newContext({ colorScheme: 'light' });
+      t.after(() => context.close());
+      const home = await context.newPage();
+      const picker = (view) => view.getByRole('combobox', { name: '화면 테마' });
+      await home.goto(origin);
+      assert.equal(await picker(home).count(), 1);
+      assert.equal(await picker(home).inputValue(), 'system');
+      const light = await paperColor(home);
+      await home.emulateMedia({ colorScheme: 'dark' });
+      const dark = await paperColor(home);
+      assert.notEqual(dark, light);
+
+      await picker(home).selectOption({ label: '라이트' });
+      assert.equal(await paperColor(home), light);
+      await picker(home).selectOption({ label: '다크' });
+      await home.emulateMedia({ colorScheme: 'light' });
+      assert.equal(await paperColor(home), dark);
+
+      const search = await context.newPage();
+      await search.goto(new URL('search/', origin).href);
+      assert.equal(await picker(search).inputValue(), 'dark');
+      assert.equal(await paperColor(search), dark);
+      const fieldColor = () => search.getByRole('searchbox').evaluate((field) => getComputedStyle(field).backgroundColor);
+      const darkField = await fieldColor();
+      await picker(search).selectOption({ label: '시스템' });
+      assert.equal(await paperColor(search), light);
+      assert.notEqual(await fieldColor(), darkField);
+      await picker(home).getByRole('option', { name: '시스템', selected: true }).waitFor({ state: 'attached' });
+      assert.equal(await paperColor(home), light);
+      await search.reload();
+      assert.equal(await picker(search).inputValue(), 'system');
+      await search.emulateMedia({ colorScheme: 'dark' });
+      assert.equal(await paperColor(search), dark);
+    });
+
+    await t.test('keeps tag links readable on both page backgrounds', async (t) => {
+      const reader = await browser.newPage();
+      t.after(() => reader.close());
+      await reader.goto(origin);
+      const tag = reader.getByRole('main').getByRole('link', { name: 'Markdown', exact: true });
+      for (const colorScheme of ['light', 'dark']) {
+        await reader.emulateMedia({ colorScheme });
+        const contrast = await tag.evaluate((link) => {
+          const pixel = document.createElement('canvas').getContext('2d');
+          const luminance = (color) => {
+            pixel.fillStyle = color;
+            pixel.fillRect(0, 0, 1, 1);
+            const [r, g, b] = Array.from(pixel.getImageData(0, 0, 1, 1).data, (byte) => {
+              const v = byte / 255;
+              return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const paper = luminance(getComputedStyle(document.body).backgroundColor);
+          const ink = luminance(getComputedStyle(link).color);
+          return (Math.max(paper, ink) + 0.05) / (Math.min(paper, ink) + 0.05);
+        });
+        assert.ok(contrast >= 4.5, `${colorScheme} tag contrast is ${contrast.toFixed(2)}:1; expected at least 4.5:1`);
+      }
+    });
+
+    await t.test('follows system changes without JavaScript and switches when storage is blocked', async (t) => {
+      const reader = await browser.newPage({ javaScriptEnabled: false, colorScheme: 'dark' });
+      t.after(() => reader.close());
+      await reader.goto(origin);
+      assert.equal(await reader.getByRole('combobox', { name: '화면 테마' }).count(), 0);
+      const dark = await paperColor(reader);
+      await reader.emulateMedia({ colorScheme: 'light' });
+      const light = await paperColor(reader);
+      assert.notEqual(light, dark);
+
+      const restricted = await browser.newPage({ colorScheme: 'light' });
+      t.after(() => restricted.close());
+      const errors = [];
+      restricted.on('pageerror', (error) => errors.push(error.message));
+      await restricted.addInitScript(() => {
+        Object.defineProperty(window, 'localStorage', {
+          get() { throw new DOMException('Storage is blocked', 'SecurityError'); },
+        });
+      });
+      await restricted.goto(origin);
+      const picker = restricted.getByRole('combobox', { name: '화면 테마' });
+      assert.equal(await picker.inputValue(), 'system');
+      await picker.selectOption({ label: '다크' });
+      assert.equal(await paperColor(restricted), dark);
+      assert.deepEqual(errors, []);
+    });
+
     await t.test('keeps a long post title readable with its publication date', async (t) => {
       const list = await browser.newPage({ viewport: { width: 320, height: 720 } });
       t.after(() => list.close());
