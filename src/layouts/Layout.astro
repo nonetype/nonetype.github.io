@@ -39,8 +39,8 @@ const { title, description = site.description, author = site.author } = Astro.pr
         document.addEventListener('DOMContentLoaded', () => {
           const picker = document.querySelector('.theme-picker');
           const select = picker.querySelector('select');
-          const restoreSelection = () => { select.value = restoreTheme(); };
-          restoreSelection();
+          const syncThemeFromStorage = () => { select.value = restoreTheme(); };
+          syncThemeFromStorage();
           select.addEventListener('change', () => {
             rootStyle.colorScheme = select.value === 'system' ? '' : select.value;
             try {
@@ -49,10 +49,10 @@ const { title, description = site.description, author = site.author } = Astro.pr
             } catch {}
           });
           window.addEventListener('pageshow', (event) => {
-            if (event.persisted) restoreSelection();
+            if (event.persisted) syncThemeFromStorage();
           });
           window.addEventListener('storage', (event) => {
-            if (event.key === key || event.key === null) restoreSelection();
+            if (event.key === key || event.key === null) syncThemeFromStorage();
           });
           picker.hidden = false;
         });
