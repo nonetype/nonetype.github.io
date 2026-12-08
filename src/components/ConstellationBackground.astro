@@ -1,0 +1,201 @@
+<constellation-background aria-hidden="true"></constellation-background>
+
+<script>
+  interface Gutter {
+    left: number;
+    width: number;
+  }
+
+  interface Space {
+    gutters: [Gutter, Gutter | undefined];
+    height: number;
+  }
+
+  interface Display {
+    svg: SVGSVGElement;
+    preferRight: boolean;
+    scale: number;
+    x: number;
+    y: number;
+  }
+
+  type Cycle = { timer: number } | { loading: true } | Display;
+
+  const GUTTER_PADDING = 20;
+  const MIN_SIZE = 96;
+  const MAX_SIZE = 208;
+
+  function availableSpace(): Space | undefined {
+    const { clientWidth: width, clientHeight: height } = document.documentElement;
+    const { left, right } = document.body.getBoundingClientRect();
+    const minRoom = MIN_SIZE + 2 * GUTTER_PADDING;
+    if (height < minRoom) return;
+
+    const [first, second] = [
+      { left: 0, width: left },
+      { left: right, width: width - right },
+    ].filter((gutter) => gutter.width >= minRoom);
+    if (first) return { gutters: [first, second], height };
+  }
+
+  function positionChart(display: Display, { gutters, height }: Space) {
+    const { svg, preferRight, scale, x, y } = display;
+    const gutter = (preferRight ? gutters[1] : gutters[0]) ?? gutters[0];
+    const usableWidth = gutter.width - 2 * GUTTER_PADDING;
+    const usableHeight = height - 2 * GUTTER_PADDING;
+    const maxSize = Math.min(MAX_SIZE, usableWidth, usableHeight);
+    const size = MIN_SIZE + scale * (maxSize - MIN_SIZE);
+    svg.style.setProperty('--chart-size', `${size}px`);
+    svg.style.left = `${gutter.left + GUTTER_PADDING + x * (usableWidth - size)}px`;
+    svg.style.top = `${GUTTER_PADDING + y * (usableHeight - size)}px`;
+  }
+
+  class ConstellationBackground extends HTMLElement {
+    private readonly systemDark = matchMedia('(prefers-color-scheme: dark)');
+    private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    private connection?: AbortController;
+    private cycle?: Cycle;
+    private pageShown = true;
+
+    connectedCallback() {
+      const connection = new AbortController();
+      this.connection = connection;
+      this.pageShown = true;
+      const { signal } = connection;
+      const root = document.documentElement;
+      const theme = new MutationObserver(this.refresh);
+      const resize = new ResizeObserver(this.refresh);
+      theme.observe(root, { attributes: true, attributeFilter: ['style'] });
+      resize.observe(document.body, { box: 'border-box' });
+      resize.observe(root);
+      signal.addEventListener('abort', () => {
+        theme.disconnect();
+        resize.disconnect();
+      }, { once: true });
+
+      this.systemDark.addEventListener('change', this.refresh, { signal });
+      this.reducedMotion.addEventListener('change', this.refresh, { signal });
+      document.addEventListener('visibilitychange', this.refresh, { signal });
+      window.addEventListener('load', this.refresh, { signal, once: true });
+      window.addEventListener('resize', this.refresh, { signal });
+      window.addEventListener('pagehide', (event) => {
+        this.pageShown = false;
+        if (event.persisted) this.stop();
+        else this.teardown();
+      }, { signal });
+      window.addEventListener('pageshow', () => {
+        this.pageShown = true;
+        this.refresh();
+      }, { signal });
+      this.addEventListener('animationend', (event) => {
+        if (this.cycle && 'svg' in this.cycle && event.target === this.cycle.svg) {
+          this.stop();
+          this.refresh();
+        }
+      }, { signal });
+      this.refresh();
+    }
+
+    disconnectedCallback() {
+      this.teardown();
+    }
+
+    private teardown() {
+      this.connection?.abort();
+      this.connection = undefined;
+      this.stop();
+    }
+
+    private eligibleSpace(): Space | undefined {
+      if (!this.isConnected || !this.pageShown || document.readyState !== 'complete' ||
+          document.hidden || this.reducedMotion.matches) return;
+      const scheme = document.documentElement.style.colorScheme;
+      if (scheme === 'dark' || (scheme !== 'light' && this.systemDark.matches)) {
+        return availableSpace();
+      }
+    }
+
+    private readonly refresh = () => {
+      const space = this.eligibleSpace();
+      if (!space) {
+        this.stop();
+      } else if (!this.cycle) {
+        this.cycle = { timer: window.setTimeout(() => this.reveal(), 5_000 + Math.random() * 15_000) };
+      } else if ('svg' in this.cycle) {
+        positionChart(this.cycle, space);
+      }
+    };
+
+    private async reveal() {
+      if (!this.eligibleSpace()) {
+        this.stop();
+        return;
+      }
+      const pending: Cycle = { loading: true };
+      this.cycle = pending;
+      const renderer = await import('../lib/constellation-animation').catch(() => undefined);
+      if (this.cycle !== pending) return;
+      const space = this.eligibleSpace();
+      if (!renderer || !space) {
+        this.stop();
+        return;
+      }
+      const display = {
+        svg: renderer.createChart(),
+        preferRight: Math.random() < 0.5,
+        scale: Math.random(),
+        x: Math.random(),
+        y: Math.random(),
+      };
+      positionChart(display, space);
+      this.cycle = display;
+      this.append(display.svg);
+    }
+
+    private stop() {
+      if (!this.cycle) return;
+      if ('timer' in this.cycle) window.clearTimeout(this.cycle.timer);
+      else if ('svg' in this.cycle) this.cycle.svg.remove();
+      this.cycle = undefined;
+    }
+  }
+
+  if (!customElements.get('constellation-background')) {
+    customElements.define('constellation-background', ConstellationBackground);
+  }
+</script>
+
+<style is:global>
+  constellation-background {
+    display: contents;
+    pointer-events: none;
+  }
+
+  constellation-background > svg {
+    position: fixed;
+    width: var(--chart-size);
+    height: var(--chart-size);
+    animation: constellation-fade 3s ease-in-out forwards;
+  }
+  constellation-background circle {
+    fill: var(--muted);
+    animation: constellation-star var(--reveal-duration) ease-out both;
+  }
+  constellation-background path {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 0.5;
+    opacity: 0.15;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: constellation-edge var(--reveal-duration) ease-out forwards;
+  }
+
+  @keyframes constellation-star { from { opacity: 0; } }
+  @keyframes constellation-edge { to { stroke-dashoffset: 0; } }
+  @keyframes constellation-fade { to { opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    constellation-background { display: none; }
+  }
+</style>

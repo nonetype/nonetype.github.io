@@ -10,8 +10,10 @@ import { XMLParser } from 'fast-xml-parser';
 import { chromium } from 'playwright-core';
 import { parse } from 'ultrahtml';
 import { querySelector, querySelectorAll } from 'ultrahtml/selector';
+import { constellations } from '../src/lib/constellations.ts';
 import { site } from '../src/site.ts';
 import { testAccessibility } from './accessibility.mjs';
+import { testConstellations } from './constellations.mjs';
 
 const textContent = (node) => node.children?.map(textContent).join('') ?? node.value;
 const structuredData = (head) => {
@@ -21,6 +23,25 @@ const structuredData = (head) => {
 };
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = fileURLToPath(new URL(astro.bin.astro, import.meta.resolve('astro/package.json')));
+
+test('constellation charts stay in bounds and connect only to earlier stars', () => {
+  const names = constellations.map(({ name }) => name);
+  for (const required of ['Ursa Major', 'Ursa Minor', 'Orion', 'Cassiopeia', 'Cygnus', 'Leo', 'Scorpius',
+    'Taurus', 'Crux', 'Gemini', 'Lyra', 'Pegasus']) {
+    assert.ok(names.some((name) => name === required || name.startsWith(`${required} (`)), required);
+  }
+  for (const { name, stars } of constellations) {
+    const linked = new Set();
+    for (const [index, [x, y, magnitude, connectsTo]] of stars.entries()) {
+      assert.ok([x, y].every((p) => p >= 0 && p <= 100) && Number.isFinite(magnitude), name);
+      for (const earlier of connectsTo) {
+        assert.ok(Number.isInteger(earlier) && earlier >= 0 && earlier < index, name);
+        linked.add(earlier).add(index);
+      }
+    }
+    assert.ok(stars.length > 1 && linked.size === stars.length, name);
+  }
+});
 
 test('Markdown files become published posts and paginated HTML', async (t) => {
   const scratch = path.join(project, '.astro');
@@ -79,7 +100,9 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.match(emptySearch, /아직 공개한 글이 없습니다/);
   const emptySearchDocument = parse(emptySearch);
   assert.equal(querySelector(emptySearchDocument, 'input[type="search"]'), undefined);
-  assert.equal(querySelector(emptySearchDocument, 'script[type="module"]'), undefined);
+  const modules = (doc) => querySelectorAll(doc, 'script[type="module"]').map((script) =>
+    script.attributes.src ?? textContent(script));
+  assert.deepEqual(modules(emptySearchDocument), modules(parse(empty)), 'empty search needs only shared page scripts');
   await assert.rejects(html('pagefind/pagefind.js'), { code: 'ENOENT' });
   const emptyArchive = await html('archive/index.html');
   assert.match(emptyArchive, /아직 공개한 글이 없습니다\./);
@@ -513,6 +536,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     });
 
     await t.test('accessible browsing', (t) => testAccessibility(t, browser, origin));
+    await t.test('dark-mode constellations', (t) => testConstellations(t, browser, origin));
 
     const paperColor = (view) => view.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
 
