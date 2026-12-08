@@ -351,6 +351,32 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(await paperColor(search), dark);
     });
 
+    await t.test('keeps tag links readable on both page backgrounds', async (t) => {
+      const reader = await browser.newPage();
+      t.after(() => reader.close());
+      await reader.goto(origin);
+      const tag = reader.getByRole('main').getByRole('link', { name: 'Markdown', exact: true });
+      for (const colorScheme of ['light', 'dark']) {
+        await reader.emulateMedia({ colorScheme });
+        const contrast = await tag.evaluate((link) => {
+          const pixel = document.createElement('canvas').getContext('2d');
+          const luminance = (color) => {
+            pixel.fillStyle = color;
+            pixel.fillRect(0, 0, 1, 1);
+            const [r, g, b] = Array.from(pixel.getImageData(0, 0, 1, 1).data, (byte) => {
+              const v = byte / 255;
+              return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const paper = luminance(getComputedStyle(document.body).backgroundColor);
+          const ink = luminance(getComputedStyle(link).color);
+          return (Math.max(paper, ink) + 0.05) / (Math.min(paper, ink) + 0.05);
+        });
+        assert.ok(contrast >= 4.5, `${colorScheme} tag contrast is ${contrast.toFixed(2)}:1; expected at least 4.5:1`);
+      }
+    });
+
     await t.test('follows system changes without JavaScript and switches when storage is blocked', async (t) => {
       const reader = await browser.newPage({ javaScriptEnabled: false, colorScheme: 'dark' });
       t.after(() => reader.close());

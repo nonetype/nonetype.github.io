@@ -64,7 +64,7 @@
     --paper: Canvas;
     --ink: CanvasText;
     --muted: var(--ink);
-    --accent: LinkText;
+    --accent: var(--ink);
     --rule: GrayText;
   }
 }
