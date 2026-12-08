@@ -179,6 +179,10 @@
     animation: constellation-fade 3s ease-in-out forwards;
   }
 
+  constellation-background .chart-star {
+    animation: constellation-twinkle var(--twinkle-period) ease-in-out infinite;
+    animation-delay: calc(var(--formed-at) + var(--twinkle-lag));
+  }
   constellation-background :is(.star-core, .star-halo, .star-glint) {
     animation-duration: var(--entry-duration);
     animation-delay: var(--entry-delay);
@@ -227,6 +231,10 @@
   @keyframes constellation-edge {
     from { opacity: 0; }
     to { stroke-dashoffset: 0; }
+  }
+  @keyframes constellation-twinkle {
+    0%, 100% { opacity: 1; }
+    46% { opacity: .74; }
   }
   @keyframes constellation-fade { to { opacity: 0; } }
 

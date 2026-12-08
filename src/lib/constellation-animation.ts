@@ -23,7 +23,9 @@ function falloff(id: string, stops: ReadonlyArray<readonly [offset: number, opac
 function starGlyph([x, y, magnitude]: Star, lead: boolean, prefix: string) {
   const light = Math.max(0, Math.min(1, (5 - magnitude) / 5));
   const radius = (lead ? 0.95 : 0.7) + 0.34 * light;
-  const star = svgNode('g', { transform: `translate(${x} ${y})` });
+  const star = svgNode('g', { class: 'chart-star', transform: `translate(${x} ${y})` });
+  star.style.setProperty('--twinkle-period', `${Math.round(4200 + 2400 * light)}ms`);
+  star.style.setProperty('--twinkle-lag', `${Math.round(2600 * Math.random())}ms`);
   star.append(svgNode('circle', {
     class: 'star-halo', r: radius * (lead ? 4.7 : 3.8), fill: `url(#${prefix}-halo)`, opacity: lead ? 0.11 : 0.07,
   }));
@@ -79,6 +81,7 @@ export function createChart(): SVGSVGElement {
     }
   });
   points.append(starGlyph(stars[lead], true, prefix));
+  points.style.setProperty('--formed-at', `${paintEnd}ms`);
 
   const hold = 15_000 + Math.random() * 15_000;
   svg.style.animationDelay = `${paintEnd + hold}ms`;

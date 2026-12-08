@@ -29,24 +29,26 @@ function sampleDrawing(svg) {
   const animations = svg.getAnimations({ subtree: true });
   const fade = animations.find((animation) => animation.effect.target === svg);
   const complete = Math.max(...animations.filter((animation) => animation !== fade)
-    .map((animation) => animation.effect.getComputedTiming().endTime));
+    .map((animation) => animation.effect.getComputedTiming().endTime).filter(Number.isFinite));
+  const fadeTiming = fade.effect.getTiming();
+  const holdTime = fadeTiming.delay - complete;
   const seek = (time) => {
     for (const animation of animations) {
       animation.pause();
       animation.currentTime = time;
     }
   };
-  const light = (core) => {
-    let alpha = Number(getComputedStyle(core).fillOpacity);
-    for (let node = core; node !== svg; node = node.parentElement) alpha *= Number(getComputedStyle(node).opacity);
+  const opacity = (element) => {
+    let alpha = 1;
+    for (let node = element; node !== svg; node = node.parentElement) alpha *= Number(getComputedStyle(node).opacity);
     return alpha;
   };
+  const light = (core) => Number(getComputedStyle(core).fillOpacity) * opacity(core);
   const remaining = (edge) => Math.abs(parseFloat(getComputedStyle(edge).strokeDashoffset));
   const frames = Array.from({ length: 81 }, (_, index) => {
     seek(complete * index / 80);
     return { stars: stars.map(light), lines: edges.map(remaining) };
   });
-  seek(complete + 15_000);
   const inverse = svg.getScreenCTM().inverse();
   const lights = stars.map((core, i) => {
     const values = frames.map((frame) => frame.stars[i]);
@@ -54,14 +56,21 @@ function sampleDrawing(svg) {
     const center = new DOMPoint(core.cx.baseVal.value, core.cy.baseVal.value)
       .matrixTransform(core.getScreenCTM()).matrixTransform(inverse);
     return { x: center.x, y: center.y, onset: values.findIndex((v) => v > 0.001),
-      peak, peakAt: values.indexOf(peak), settled: light(core) };
+      peak, peakAt: values.indexOf(peak), settled: values.at(-1) };
   });
-  const held = Number(getComputedStyle(svg).opacity);
-  const fadeTiming = fade.effect.getTiming();
+  const heldFrames = Array.from({ length: 31 }, (_, index) => {
+    seek(complete + (holdTime - 1) * index / 30);
+    return {
+      stars: stars.map(light),
+      chart: { opacity: Number(getComputedStyle(svg).opacity), box: svg.getBoundingClientRect().toJSON() },
+      lines: edges.map((edge) => ({ remaining: remaining(edge), box: edge.getBoundingClientRect().toJSON(),
+        opacity: Number(getComputedStyle(edge).strokeOpacity) * opacity(edge) })),
+    };
+  });
   seek(fadeTiming.delay + fadeTiming.duration / 2);
   const fading = Number(getComputedStyle(svg).opacity);
-  for (const animation of animations) animation.finish();
-  return { lights, lines: frames.map((frame) => frame.lines), held, holdTime: fadeTiming.delay - complete, fading };
+  fade.finish();
+  return { lights, lines: frames.map((frame) => frame.lines), heldFrames, holdTime, fading };
 }
 
 export async function testConstellations(t, browser, origin) {
@@ -84,7 +93,7 @@ export async function testConstellations(t, browser, origin) {
     await page.setViewportSize({ width: 1472, height: wide.height });
     await t.waitFor(async () => assert.ok(await displayed.evaluate(fitsGutter), 'the same chart still fits'));
 
-    const { lights, lines, held, holdTime, fading } = await svg.evaluate(sampleDrawing);
+    const { lights, lines, heldFrames, holdTime, fading } = await svg.evaluate(sampleDrawing);
     const { stars } = constellations[0];
     assert.equal(lights.length, stars.length);
     const [lead, ...companions] = lights.toSorted((a, b) => a.onset - b.onset);
@@ -101,8 +110,25 @@ export async function testConstellations(t, browser, origin) {
     assert.ok(lines[companions[0].onset - 1].every((value) => value >= 0.99), 'no line leads to an unlit star');
     assert.ok(lines[0].every((_, i) => lines.some((frame) => frame[i] > 0 && frame[i] < 0.99)));
     assert.ok(lines.at(-1).every((value) => value === 0));
-    assert.ok(holdTime >= 15_000 && holdTime <= 30_000 && held === 1);
-    assert.ok(fading > 0 && fading < held);
+    const [formed] = heldFrames;
+    assert.ok(holdTime >= 15_000 && holdTime <= 30_000 && formed.chart.opacity === 1);
+    assert.ok(formed.lines.every((line) => line.remaining === 0 && line.opacity > 0), 'formed lines are visible and complete');
+    for (const frame of heldFrames) {
+      assert.deepEqual(frame.chart, formed.chart, 'the chart stays still and fully visible during the hold');
+      assert.deepEqual(frame.lines, formed.lines, 'completed lines stay steady during the hold');
+    }
+    const lightChanges = heldFrames.slice(1).map((frame, i) =>
+      frame.stars.map((value, j) => (value - heldFrames[i].stars[j]) / lights[j].settled));
+    const dims = (change) => change < -0.01;
+    const brightens = (change) => change > 0.01;
+    for (const [i, { settled, peak }] of lights.entries()) {
+      assert.ok(heldFrames.every(({ stars }) => stars[i] >= settled * 2 / 3 && stars[i] <= settled * 1.05 && stars[i] < peak),
+        'held stars remain visible without flashing again');
+      const changes = lightChanges.map((frame) => frame[i]);
+      assert.ok(changes.some(dims) && changes.some(brightens), 'each star dims and brightens during the hold');
+    }
+    assert.ok(lightChanges.some((frame) => frame.some(dims) && frame.some(brightens)), 'some stars brighten while others dim');
+    assert.ok(fading > 0 && fading < formed.chart.opacity);
     await svg.waitFor({ state: 'detached' });
     await page.clock.fastForward(4000);
     assert.equal(await svg.count(), 0);
