@@ -13,6 +13,11 @@ import { site } from '../src/site.ts';
 import { testAccessibility } from './accessibility.mjs';
 
 const textContent = (node) => node.children?.map(textContent).join('') ?? node.value;
+const structuredData = (head) => {
+  const scripts = querySelectorAll(head, 'script[type="application/ld+json"]');
+  assert.equal(scripts.length, 1);
+  return JSON.parse(textContent(scripts[0]));
+};
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = fileURLToPath(new URL(astro.bin.astro, import.meta.resolve('astro/package.json')));
 
@@ -31,7 +36,6 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   await cp(path.join(project, 'public'), path.join(root, 'public'), { recursive: true });
   const configureSite = (overrides) => writeFile(path.join(root, 'src/site.ts'),
     `export const site = ${JSON.stringify({ ...site, ...overrides })};\n`);
-  await configureSite({ socialLinks: [] });
 
   const posts = path.join(root, 'src/content/posts');
   await mkdir(path.join(posts, 'notes'), { recursive: true });
@@ -47,7 +51,15 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   `);
   await writeFile(path.join(posts, 'private.md'),
     '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다.\n');
-  rebuild();
+  for (const lang of ['x-blog', 'und']) {
+    await configureSite({ lang, socialLinks: [] });
+    rebuild();
+    const document = parse(await html('index.html'));
+    const head = querySelector(document, 'head');
+    assert.equal(querySelector(document, 'html')?.attributes.lang, lang);
+    assert.equal(querySelector(head, 'meta[property="og:locale"]'), undefined, lang);
+    assert.equal(structuredData(head).inLanguage, lang);
+  }
   const empty = await html('index.html');
   assert.match(empty, /<main\b/);
   assert.match(empty, /아직 공개한 글이 없습니다\./);
@@ -280,11 +292,6 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
   await t.test('publishes social cards and JSON-LD in the static head', async () => {
     const image = 'https://blog.example.test/social-card.png?edition=2';
-    const structuredData = (head) => {
-      const scripts = querySelectorAll(head, 'script[type="application/ld+json"]');
-      assert.equal(scripts.length, 1);
-      return JSON.parse(textContent(scripts[0]));
-    };
     for (const [page, pathname, title, description, type] of [
       [home, '/', '글 목록', '사이트 기본 설명', 'WebSite'],
       [second, '/2/', '글 목록 · 2페이지', '사이트 기본 설명', 'WebPage'],

@@ -125,7 +125,7 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 | --- | --- |
 | `name` | 사이트 머리글과 페이지 제목에 표시할 이름 |
 | `description` | 글 목록에 표시할 소개. 설명이 없는 글의 기본 메타 설명으로도 사용합니다. |
-| `lang` | HTML 문서의 언어 태그. 예: `ko` |
+| `lang` | HTML 문서의 언어 태그. `ko`는 Open Graph에서 `ko_KR`로 표시합니다. 언어와 지역을 정할 수 없으면 `og:locale`은 생략합니다. |
 | `url` | `https://`를 포함한 배포 주소. Astro가 각 페이지의 대표 URL(`canonical`)을 만들 때 사용합니다. |
 | `author` | 사이드바에 표시할 작성자 이름. 페이지 메타데이터의 기본 작성자 이름으로도 사용합니다. |
 | `socialImage` | 공유 카드 이미지. `path`에는 `public/`에 둔 파일의 경로(예: `/social-card.png`)나 HTTPS 이미지 URL을, `alt`에는 이미지 설명을 적으세요. |
