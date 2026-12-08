@@ -86,34 +86,55 @@ export async function testAccessibility(t, browser, origin) {
     assert.ok(await page.getByRole('link', { name: '관측자 정보' }).evaluate((el) => el === document.activeElement));
   });
 
-  await t.test('the search landmark has one keyboard path from the query to a result', async (t) => {
+  await t.test('keyboard search finds Korean and English posts and restores focus on clear', async (t) => {
     const page = await browser.newPage({ viewport });
     t.after(() => page.close());
     await page.goto(new URL('search/', origin).href);
-    const input = page.getByRole('searchbox', { name: '사이트 검색' });
-    await input.waitFor();
-    assert.equal(await page.getByRole('search').count(), 1);
+    const search = page.getByRole('search');
+    assert.equal(await search.count(), 1);
+    const input = search.getByRole('searchbox', { name: '사이트 검색' });
+    const clear = search.getByRole('button', { name: '비우기' });
+    const status = search.getByRole('status');
+    const isFocused = (element) => element.evaluate((el) => el === document.activeElement);
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    assert.ok(await input.evaluate((el) => el === document.activeElement));
-    await Promise.all([
-      page.waitForFunction(() => [...document.querySelectorAll('[role="status"]')]
-        .some((status) => status.textContent.includes('Almanac에 대한 결과 1건')), null, { timeout: 5000 }),
-      page.keyboard.type('Almanac'),
-    ]);
-    const result = page.getByRole('link', { name: /이전 글 Almanac/ });
+    assert.ok(await isFocused(input));
+
+    await page.keyboard.insertText('고드름');
+    await page.keyboard.press('Enter');
+    await status.filter({ hasText: '고드름에 대한 결과 1건' }).waitFor();
+    await search.getByRole('link', { name: '최신 글' }).waitFor();
+    await page.keyboard.press('Tab');
+    assert.ok(await isFocused(clear));
+    await page.keyboard.press('Space');
+    assert.equal(await input.inputValue(), '');
+    assert.ok(await isFocused(input));
+    assert.equal(await search.getByRole('link').count(), 0);
+
+    await page.keyboard.type('Almanac');
+    await status.filter({ hasText: 'Almanac에 대한 결과 1건' }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await input.inputValue(), '');
+    assert.ok(await isFocused(input));
+    assert.equal(await search.getByRole('link').count(), 0);
+    await page.keyboard.type('Almanac');
+    const result = search.getByRole('link', { name: /이전 글 Almanac/ });
     await result.waitFor();
     await page.keyboard.press('Tab');
-    const clear = page.getByRole('button', { name: '비우기' });
-    assert.ok(await clear.evaluate((el) => el === document.activeElement));
-    await page.keyboard.press('Shift+Tab');
-    assert.ok(await input.evaluate((el) => el === document.activeElement));
     await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    assert.ok(await result.evaluate((el) => el === document.activeElement));
+    assert.ok(await isFocused(result));
     await page.keyboard.press('Enter');
     await page.waitForURL(new URL('posts/old/', origin).href);
+  });
+
+  await t.test('search provides an archive link when JavaScript is disabled', async (t) => {
+    const page = await browser.newPage({ viewport, javaScriptEnabled: false });
+    t.after(() => page.close());
+    await page.goto(new URL('search/', origin).href);
+    await page.getByText(/글을 검색하려면 자바스크립트를 켜 주세요/).waitFor();
+    assert.equal(await page.getByRole('searchbox', { disabled: false }).count(), 0);
+    assert.equal(await page.getByRole('main').getByRole('link', { name: '아카이브' }).getAttribute('href'), '/archive/');
   });
 
   await t.test('links and control borders contrast with their backgrounds in both palettes', async (t) => {

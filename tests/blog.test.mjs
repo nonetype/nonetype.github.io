@@ -75,7 +75,11 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.equal(querySelector(parse(empty), 'main ul'), undefined);
   assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|비공개 글/);
   await assert.rejects(html('posts/private/index.html'), { code: 'ENOENT' });
-  assert.match(await html('search/index.html'), /아직 공개한 글이 없습니다/);
+  const emptySearch = await html('search/index.html');
+  assert.match(emptySearch, /아직 공개한 글이 없습니다/);
+  const emptySearchDocument = parse(emptySearch);
+  assert.equal(querySelector(emptySearchDocument, 'input[type="search"]'), undefined);
+  assert.equal(querySelector(emptySearchDocument, 'script[type="module"]'), undefined);
   await assert.rejects(html('pagefind/pagefind.js'), { code: 'ENOENT' });
   const emptyArchive = await html('archive/index.html');
   assert.match(emptyArchive, /아직 공개한 글이 없습니다\./);
@@ -160,7 +164,7 @@ a + b
 
   const almanacTitle = '이전 글 Almanac · ReadableStreamDefaultController.desiredSize 살펴보기';
   await writeFile(path.join(posts, 'old.md'),
-    `---\ntitle: ${almanacTitle}\ndate: 2026-01-01\n---\n${'겨울\t관측  '.repeat(99)}Stream backpressure.\n`);
+    `---\ntitle: ${almanacTitle}\ndate: 2026-01-01\n---\n${'겨울\t관측  '.repeat(95)}Stream backpressure for literal \`<img src=x>\` & text.\n`);
   await cp(path.join(project, 'tests/fixtures/posts'), posts, { recursive: true });
   await appendFile(path.join(posts, 'winter-note.md'), Array.from({ length: 28 }, (_, index) =>
     `\n## ${index + 1}일차 관측 기록\n\n북쪽 능선과 남쪽 계곡에서 잰 눈의 깊이를 비교했습니다.\n`).join(''));
@@ -223,6 +227,11 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   await t.test('generates a detail page for every published post and none for drafts', async () => {
     const files = await Array.fromAsync(glob('posts/**/*.html', { cwd: dist }));
     assert.deepEqual(files.sort(), publishedPaths.map((url) => path.join(url.slice(1), 'index.html')).sort());
+  });
+
+  await t.test('omits stock Pagefind widgets from the published bundle', async () => {
+    const widgets = await Array.fromAsync(glob('pagefind/pagefind-*ui.*', { cwd: dist }));
+    assert.deepEqual(widgets, []);
   });
 
   await t.test('publishes all public posts in a single RSS feed in publication order', async () => {
@@ -613,6 +622,79 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       }
     });
 
+    await t.test('loads only Pagefind core assets and only for a nonblank search', async () => {
+      for (const width of [320, 1280]) {
+        const view = await browser.newPage({ viewport: { width, height: 720 } });
+        try {
+          const requests = [];
+          view.context().on('request', (request) => {
+            const { pathname } = new URL(request.url());
+            if (pathname.startsWith('/pagefind/')) requests.push(pathname);
+          });
+          await view.goto(new URL('search/', origin).href);
+          const input = view.getByRole('searchbox');
+          await input.press('Space');
+          await view.waitForLoadState('networkidle');
+          assert.deepEqual(requests, [], `${width}px: Pagefind must wait for a nonblank query`);
+
+          await input.fill('backpressure');
+          const results = view.getByRole('search').getByRole('listitem');
+          const result = results.filter({ has: view.getByRole('link', { name: almanacTitle }) });
+          await result.locator('mark').getByText('backpressure', { exact: true }).waitFor();
+          assert.match(await result.textContent(), /<img src=x> & text/);
+          assert.equal(await result.locator('img').count(), 0);
+          assert.ok(requests.includes('/pagefind/pagefind.js'));
+          assert.ok(!requests.some((asset) => /(?:-ui\b|\.css$)/.test(asset)), requests.join(', '));
+        } finally {
+          await view.close();
+        }
+      }
+    });
+
+    await t.test('loads result batches on demand and ignores a superseded response', async (t) => {
+      const view = await browser.newPage();
+      const release = Promise.withResolvers();
+      t.after(async () => {
+        release.resolve();
+        await view.close();
+      });
+      await view.route('**/pagefind/pagefind.js', (route) => route.fulfill({
+        contentType: 'text/javascript',
+        body: `export async function search(term) {
+          return { results: Array.from({ length: term === 'many' ? 17 : 1 }, (_, index) => ({
+            data: async () => (await fetch('/search-fixture/' + term + '/' + index)).json(),
+          })) };
+        }`,
+      }));
+      const requested = [];
+      await view.route('**/search-fixture/**', async (route) => {
+        const [term, index] = new URL(route.request().url()).pathname.split('/').slice(-2);
+        requested.push(term);
+        if (term === 'slow') await release.promise;
+        await route.fulfill({ json: { url: '/posts/old/', meta: { title: `${term} ${index}` }, excerpt: term } });
+      });
+      await view.goto(new URL('search/', origin).href);
+      const search = view.getByRole('search');
+      const input = search.getByRole('searchbox');
+      await Promise.all([view.waitForRequest('**/search-fixture/slow/0'), input.fill('slow')]);
+      await input.fill('many');
+      const status = search.getByRole('status').filter({ hasText: 'many에 대한 결과 17건' });
+      await status.waitFor();
+      const initial = await search.getByRole('link').count();
+      assert.ok(initial > 0 && initial < 17);
+      assert.equal(requested.filter((term) => term === 'many').length, initial);
+
+      const slowResponse = view.waitForResponse('**/search-fixture/slow/0');
+      release.resolve();
+      await (await slowResponse).finished();
+      await search.getByRole('button', { name: '결과 더 보기' }).press('Enter');
+      const next = search.getByRole('link', { name: `many ${initial}`, exact: true });
+      await next.waitFor();
+      assert.ok(await next.evaluate((el) => el === document.activeElement));
+      assert.ok(await status.isVisible());
+      assert.equal(await search.getByRole('link', { name: 'slow 0' }).count(), 0);
+    });
+
     await t.test('wraps long result titles and search terms inside the search UI', async (t) => {
       const view = await browser.newPage({ viewport: { width: 320, height: 640 } });
       t.after(() => view.close());
@@ -627,9 +709,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         return [...text.getClientRects()].every((rect) => rect.left >= card.left && rect.right <= card.right);
       }), 'long technical names stay inside the result');
 
-      const query = 'ReadableStreamDefaultController'.repeat(4);
+      const query = 'qzxunmatchable'.repeat(8);
       await input.fill(query);
-      const summary = view.locator('pagefind-summary').getByText(query);
+      const summary = view.getByRole('status').filter({ hasText: `${query}에 대한 결과 0건` });
       assert.ok(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth), 'the search term fits the summary');
     });
 
@@ -811,20 +893,18 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   await t.test('finds published posts by Korean and English words in titles and bodies', async (t) => {
     assert.match(home, /href="\/search\/"[^>]*>[^<]*검색/);
 
-    await t.test('serves the script and stylesheet linked from the search page', async () => {
+    await t.test('prerenders the labeled searchbox without linking Pagefind assets', async () => {
       const response = await fetch(new URL('search/', origin));
       assert.equal(response.status, 200);
       const page = await response.text();
-      for (const [tag, type] of [
-        [/<script\b[^>]*\bsrc="(\/pagefind\/[^"]+)"/, /javascript/],
-        [/<link\b(?=[^>]*\brel="stylesheet")[^>]*\bhref="(\/pagefind\/[^"]+)"/, /text\/css/],
-      ]) {
-        const asset = page.match(tag)?.[1];
-        assert.ok(asset, `search page must link a ${type} asset`);
-        const resource = await fetch(new URL(asset, origin));
-        assert.equal(resource.status, 200, asset);
-        assert.match(resource.headers.get('content-type') ?? '', type, asset);
-      }
+      const search = querySelector(parse(page), 'form[role="search"]');
+      assert.ok(search);
+      const input = querySelector(search, 'input[type="search"]');
+      assert.ok(input?.attributes.id);
+      assert.equal(textContent(querySelector(search, `label[for="${input.attributes.id}"]`)), '사이트 검색');
+      assert.ok(querySelector(search, '[role="status"]'));
+      assert.ok(page.trimEnd().endsWith('</html>'), 'search scripts must be inside the document');
+      assert.doesNotMatch(page, /\b(?:src|href)="\/pagefind\//);
     });
 
     const pagefind = await import(pathToFileURL(path.join(root, 'dist/pagefind/pagefind.js')));

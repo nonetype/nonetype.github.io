@@ -15,14 +15,52 @@ const unavailableMessage = import.meta.env.DEV
     <p>{unavailableMessage}</p>
   ) : (
     <>
-      <link rel="stylesheet" href="/pagefind/pagefind-component-ui.css" />
-      <script is:inline type="module" src="/pagefind/pagefind-component-ui.js"></script>
-      <div class="post-search">
-        <pagefind-input placeholder="글 제목과 본문 검색"></pagefind-input>
-        <pagefind-summary></pagefind-summary>
-        <pagefind-results hide-sub-results></pagefind-results>
-      </div>
-      <noscript><p>글을 검색하려면 자바스크립트를 켜 주세요.</p></noscript>
+      <form class="post-search" role="search" aria-label="글 검색">
+        <label for="search-query">사이트 검색</label>
+        <div class="search-controls">
+          <input id="search-query" type="search" placeholder="글 제목과 본문 검색" autocomplete="off" disabled />
+          <button type="button" data-clear disabled>비우기</button>
+        </div>
+        <p class="search-status" role="status"></p>
+        <ul class="search-results" role="list"></ul>
+        <button type="button" data-more hidden>결과 더 보기</button>
+      </form>
+      <noscript>
+        <p>글을 검색하려면 자바스크립트를 켜 주세요. <a href="/archive/">아카이브</a>에서 글을 찾아볼 수도 있습니다.</p>
+      </noscript>
+      <script src="./_search.ts"></script>
     </>
   )}
 </Layout>
+
+<style>
+  .search-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+  }
+
+  input, button {
+    min-height: var(--touch-target-size);
+    padding: var(--space-xs) var(--space-sm);
+    border: var(--border-width) solid var(--muted);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+  }
+
+  input {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  input::-webkit-search-cancel-button { display: none; }
+  button[aria-disabled="true"] { opacity: 0.65; }
+  .search-status { margin-block: var(--space-md) 0; }
+  .search-results { list-style: none; padding: 0; }
+  .search-results:empty { display: none; }
+  .search-results > :global(li + li) { border-top: var(--border-width) solid var(--rule); }
+  .search-results :global(h2) { font-size: var(--font-size-list-title); }
+  .search-results :global(mark) { background: var(--accent); color: var(--paper); }
+</style>

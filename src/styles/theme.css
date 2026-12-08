@@ -70,28 +70,6 @@
   }
 }
 
-.post-search {
-  --pf-background: var(--paper);
-  --pf-text: var(--ink);
-  --pf-text-secondary: var(--muted);
-  --pf-text-muted: var(--muted);
-  --pf-mark: var(--accent);
-  --pf-border: var(--rule);
-  --pf-border-focus: var(--muted);
-  --pf-outline-focus: var(--accent);
-  --pf-hover: var(--prose-tint);
-  --pf-skeleton: var(--prose-tint);
-  --pf-skeleton-shine: var(--rule);
-}
-
-/* Pagefind resets inherited properties on its component hosts. */
-.post-search > * {
-  color-scheme: inherit;
-  overflow-wrap: inherit;
-}
-
-.post-search pagefind-input { --pf-border: var(--muted); }
-
 * { box-sizing: border-box; }
 html, body { background-color: var(--paper); }
 
