@@ -350,10 +350,10 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   const origin = server.urls.local[0];
   const observationCode = "const observation = { station: 'north_ridge', date: '2025-02-28', depthCm: 14 };";
 
-  await t.test('resolves internal links and their fragments on published pages', async () => {
+  await t.test('resolves internal links and their fragments in generated HTML pages', async () => {
     const links = new Map();
-    for await (const file of glob('**/index.html', { cwd: dist })) {
-      const source = new URL(file.split(path.sep).join('/').replace(/index\.html$/, ''), blogUrl);
+    for await (const file of glob('**/*.html', { cwd: dist })) {
+      const source = new URL(file.split(path.sep).join('/').replace(/(^|\/)index\.html$/, '$1'), blogUrl);
       for (const { attributes: { href } } of querySelectorAll(parse(await html(file)), 'a[href]')) {
         const target = new URL(href, source);
         if (target.origin === source.origin) links.set(target.href, source.pathname);
