@@ -59,6 +59,16 @@
   --task-marker-size: 1em;
 }
 
+@supports not (color: light-dark(white, black)) {
+  :root {
+    --paper: Canvas;
+    --ink: CanvasText;
+    --muted: var(--ink);
+    --accent: LinkText;
+    --rule: GrayText;
+  }
+}
+
 [role="search"] {
   --pf-background: var(--paper);
   --pf-text: var(--ink);
