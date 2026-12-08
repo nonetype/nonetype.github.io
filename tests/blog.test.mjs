@@ -121,13 +121,38 @@ a + b
   const literalDescription = 'HTML에서 <T>, "</script>", &amp;를 표기하는 법';
   await writeFile(path.join(posts, 'revised.md'),
     `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
-  rebuild('--site', 'https://preview.example.test');
+  const previewSite = 'https://preview.example.test';
+  rebuild('--site', previewSite);
   const single = await html('index.html');
-  assert.equal(feedHref(parse(single)), 'https://preview.example.test/rss.xml');
-  assert.equal((await readFeed()).channel.item.link, 'https://preview.example.test/posts/revised/');
+  assert.equal(feedHref(parse(single)), `${previewSite}/rss.xml`);
+  assert.equal((await readFeed()).channel.item.link, `${previewSite}/posts/revised/`);
   assert.match(single, /href="\/posts\/revised\/"/);
   assert.doesNotMatch(single, /aria-label="글 목록 페이지"|아직 공개한 글이 없습니다/);
   assert.doesNotMatch(await html('posts/revised/index.html'), /목차|관련 글|비공개 글/);
+
+  await t.test('advertises the sitemap of published pages through robots.txt', async () => {
+    const robots = await html('robots.txt');
+    assert.match(robots, /^User-agent: \*$/m);
+    assert.match(robots, /^Allow: \/$/m);
+    const indexUrl = robots.match(/^Sitemap: (\S+)$/m)?.[1];
+    assert.equal(indexUrl, `${previewSite}/sitemap-index.xml`);
+
+    const xml = new XMLParser({ isArray: (name) => name === 'sitemap' || name === 'url' });
+    const readSitemap = async (url) => {
+      const { origin, pathname } = new URL(url);
+      assert.equal(origin, previewSite);
+      return xml.parse(await html(pathname.slice(1)));
+    };
+    const { sitemapindex } = await readSitemap(indexUrl);
+    const listed = [];
+    for (const { loc } of sitemapindex.sitemap) {
+      const { urlset } = await readSitemap(loc);
+      listed.push(...urlset.url.map(({ loc }) => loc));
+    }
+    const published = await Array.fromAsync(glob('**/index.html', { cwd: path.join(root, 'dist') }),
+      async (file) => querySelector(parse(await html(file)), 'link[rel="canonical"]').attributes.href);
+    assert.deepEqual(listed.sort(), published.sort());
+  });
 
   const almanacTitle = '이전 글 Almanac · ReadableStreamDefaultController.desiredSize 살펴보기';
   await writeFile(path.join(posts, 'old.md'),

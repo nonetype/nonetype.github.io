@@ -140,6 +140,9 @@ Open Graph와 Twitter Card는 페이지 제목과 설명, [기본 공유 이미�
 JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPage`로 표시합니다.
 글에는 작성자와 발행일이 포함되며, `updated`를 적은 글에만 수정일이 나옵니다.
 
+`npm run build`는 공개 페이지의 사이트맵과 `/sitemap-index.xml` 색인을 만듭니다.
+`/robots.txt`는 모든 크롤러의 접근을 허용하고 이 색인의 절대 URL을 알려 줍니다.
+
 첫 목록 페이지는 `/`, 두 번째 페이지는 `/2/`입니다. 페이지 분할은 Astro의
 [`paginate()`][paginate]가 담당합니다.
 

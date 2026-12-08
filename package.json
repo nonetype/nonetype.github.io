@@ -16,6 +16,7 @@
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.4.10",
     "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.7",
     "astro": "^7.4.14"
   },
   "devDependencies": {
