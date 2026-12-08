@@ -10,7 +10,7 @@ export type Star = readonly [
   connectsTo: readonly number[],
 ];
 
-/** A constellation figure with stars in reveal order. */
+/** A figure with stars indexed for line connections, independent of when they light up. */
 export interface Constellation {
   readonly name: string;
   readonly stars: readonly Star[];

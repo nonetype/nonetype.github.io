@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { constellations } from '../src/lib/constellations.ts';
 
 const wide = { width: 1680, height: 820 };
 const chart = 'constellation-background svg';
@@ -23,8 +24,8 @@ function fitsGutter(svg) {
 }
 
 function sampleDrawing(svg) {
-  const stars = [...svg.querySelectorAll('circle')];
-  const edge = svg.querySelector('path, line');
+  const stars = [...svg.querySelectorAll('.star-core')];
+  const edges = [...svg.querySelectorAll('.constellation-edge')];
   const animations = svg.getAnimations({ subtree: true });
   const fade = animations.find((animation) => animation.effect.target === svg);
   const complete = Math.max(...animations.filter((animation) => animation !== fade)
@@ -35,21 +36,32 @@ function sampleDrawing(svg) {
       animation.currentTime = time;
     }
   };
-  const opacity = (node) => Number(getComputedStyle(node).opacity);
-  const remainingLine = () => parseFloat(getComputedStyle(edge).strokeDashoffset);
-  seek(stars[1].getAnimations()[0].effect.getTiming().delay / 2);
-  const first = stars.map(opacity);
-  const undrawn = remainingLine();
-  const { delay, duration } = edge.getAnimations()[0].effect.getTiming();
-  seek(delay + duration / 2);
-  const drawing = remainingLine();
+  const light = (core) => {
+    let alpha = Number(getComputedStyle(core).fillOpacity);
+    for (let node = core; node !== svg; node = node.parentElement) alpha *= Number(getComputedStyle(node).opacity);
+    return alpha;
+  };
+  const remaining = (edge) => Math.abs(parseFloat(getComputedStyle(edge).strokeDashoffset));
+  const frames = Array.from({ length: 81 }, (_, index) => {
+    seek(complete * index / 80);
+    return { stars: stars.map(light), lines: edges.map(remaining) };
+  });
   seek(complete + 15_000);
-  const held = { stars: stars.map(opacity), line: remainingLine(), chart: opacity(svg) };
+  const inverse = svg.getScreenCTM().inverse();
+  const lights = stars.map((core, i) => {
+    const values = frames.map((frame) => frame.stars[i]);
+    const peak = Math.max(...values);
+    const center = new DOMPoint(core.cx.baseVal.value, core.cy.baseVal.value)
+      .matrixTransform(core.getScreenCTM()).matrixTransform(inverse);
+    return { x: center.x, y: center.y, onset: values.findIndex((v) => v > 0.001),
+      peak, peakAt: values.indexOf(peak), settled: light(core) };
+  });
+  const held = Number(getComputedStyle(svg).opacity);
   const fadeTiming = fade.effect.getTiming();
   seek(fadeTiming.delay + fadeTiming.duration / 2);
-  const fading = opacity(svg);
+  const fading = Number(getComputedStyle(svg).opacity);
   for (const animation of animations) animation.finish();
-  return { first, undrawn, drawing, held, holdTime: fadeTiming.delay - complete, fading };
+  return { lights, lines: frames.map((frame) => frame.lines), held, holdTime: fadeTiming.delay - complete, fading };
 }
 
 export async function testConstellations(t, browser, origin) {
@@ -72,12 +84,25 @@ export async function testConstellations(t, browser, origin) {
     await page.setViewportSize({ width: 1472, height: wide.height });
     await t.waitFor(async () => assert.ok(await displayed.evaluate(fitsGutter), 'the same chart still fits'));
 
-    const { first, undrawn, drawing, held, holdTime, fading } = await svg.evaluate(sampleDrawing);
-    assert.ok(first[0] > 0 && first[0] < held.stars[0] && first.slice(1).every((value) => value === 0));
-    assert.ok(undrawn > drawing && drawing > held.line && held.line === 0);
-    assert.ok(held.stars.every((value) => value > 0) && new Set(held.stars).size > 1);
-    assert.ok(holdTime >= 15_000 && holdTime <= 30_000 && held.chart === 1);
-    assert.ok(fading > 0 && fading < held.chart);
+    const { lights, lines, held, holdTime, fading } = await svg.evaluate(sampleDrawing);
+    const { stars } = constellations[0];
+    assert.equal(lights.length, stars.length);
+    const [lead, ...companions] = lights.toSorted((a, b) => a.onset - b.onset);
+    const [x, y] = stars.toSorted((a, b) => a[2] - b[2])[0];
+    assert.ok(Math.hypot(lead.x - x, lead.y - y) < 0.01, 'the brightest catalog star lights first');
+    assert.ok(lead.onset > 0 && lead.onset < companions[0].onset);
+    assert.ok(companions.at(-1).onset - companions[0].onset <= 1, 'companions appear together');
+    const peakFrames = companions.map((star) => star.peakAt);
+    assert.ok(Math.max(...peakFrames) - Math.min(...peakFrames) <= 2, 'weak glints crest together');
+    assert.ok(companions.every((star) => star.peak <= lead.peak * 0.8), 'only the lead has a strong glint');
+    assert.ok(lights.every((star) => star.peak > star.settled && star.settled > 0));
+    assert.ok(new Set(lights.map((star) => star.settled)).size > 1, 'the resting light preserves magnitude differences');
+    assert.equal(lines[0].length, stars.reduce((sum, star) => sum + star[3].length, 0));
+    assert.ok(lines[companions[0].onset - 1].every((value) => value >= 0.99), 'no line leads to an unlit star');
+    assert.ok(lines[0].every((_, i) => lines.some((frame) => frame[i] > 0 && frame[i] < 0.99)));
+    assert.ok(lines.at(-1).every((value) => value === 0));
+    assert.ok(holdTime >= 15_000 && holdTime <= 30_000 && held === 1);
+    assert.ok(fading > 0 && fading < held);
     await svg.waitFor({ state: 'detached' });
     await page.clock.fastForward(4000);
     assert.equal(await svg.count(), 0);
