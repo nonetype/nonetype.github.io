@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import * as pagefind from 'pagefind';
 import { postMarkdown, shikiConfig } from './src/lib/post-markdown.ts';
@@ -10,7 +11,7 @@ export default defineConfig({
   output: 'static',
   trailingSlash: 'always',
   markdown: { processor: postMarkdown, shikiConfig },
-  integrations: [{
+  integrations: [sitemap(), {
     name: 'pagefind',
     hooks: {
       'astro:build:done': async ({ dir }) => {
