@@ -1,17 +1,13 @@
 ---
+import type { ComponentProps } from 'astro/types';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import PageMetadata from '../components/PageMetadata.astro';
 import Sidebar from '../components/Sidebar.astro';
 import { site } from '../site';
 import '../styles/theme.css';
 
-interface Props {
-  title: string;
-  description?: string;
-  author?: string;
-}
-
-const { title, description = site.description, author = site.author } = Astro.props;
+type Props = ComponentProps<typeof PageMetadata>;
 ---
 
 <!doctype html>
@@ -58,10 +54,7 @@ const { title, description = site.description, author = site.author } = Astro.pr
         });
       }
     </script>
-    <meta name="description" content={description} />
-    <meta name="author" content={author} />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
-    <title>{title} | {site.name}</title>
+    <PageMetadata {...Astro.props} />
   </head>
   <body>
     <a class="skip-link" href="#main">본문으로 건너뛰기</a>

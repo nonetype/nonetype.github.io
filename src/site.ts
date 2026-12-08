@@ -4,6 +4,7 @@ interface SiteConfig {
   lang: string;
   url: string;
   author: string;
+  socialImage: { path: string; alt: string };
   socialLinks: ReadonlyArray<{ label: string; href: string }>;
   pageSize: number;
 }
@@ -14,6 +15,7 @@ export const site: Readonly<SiteConfig> = {
   lang: 'ko',
   url: 'https://nonetype.github.io',
   author: 'nonetype',
+  socialImage: { path: '/social-card.png', alt: '터미널에 표시된 nonetype 이름과 밑줄 커서' },
   socialLinks: [],
   pageSize: 10,
 };

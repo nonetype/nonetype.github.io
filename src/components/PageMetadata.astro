@@ -1,0 +1,83 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { site } from '../site';
+
+type Props =
+  | { title: string; description?: string; author?: string; post?: never }
+  | { post: CollectionEntry<'posts'>['data'] };
+
+function toOpenGraphLocale(lang: string): string | undefined {
+  try {
+    const locale = new Intl.Locale(lang);
+    const { region } = locale.maximize();
+    return locale.language && region ? `${locale.language}_${region}` : undefined;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+const { post } = Astro.props;
+const { title, description = site.description, author = site.author } = post ?? Astro.props;
+const pageTitle = `${title} | ${site.name}`;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const image = new URL(site.socialImage.path, Astro.site).href;
+const ogLocale = toOpenGraphLocale(site.lang);
+const isHome = Astro.url.pathname === import.meta.env.BASE_URL;
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  url: canonical,
+  description,
+  image,
+  inLanguage: site.lang,
+  ...(post ? {
+    '@type': 'BlogPosting',
+    headline: title,
+    mainEntityOfPage: canonical,
+    author: { '@type': 'Person', name: author },
+    datePublished: post.date,
+    dateModified: post.updated,
+    keywords: post.tags.length ? post.tags : undefined,
+    articleSection: post.categories.length ? post.categories : undefined,
+  } : {
+    '@type': isHome ? 'WebSite' : 'WebPage',
+    name: isHome ? site.name : title,
+  }),
+};
+---
+
+<title>{pageTitle}</title>
+<meta name="description" content={description} />
+<meta name="author" content={author} />
+<link rel="canonical" href={canonical} />
+
+<meta property="og:type" content={post ? 'article' : 'website'} />
+<meta property="og:url" content={canonical} />
+<meta property="og:title" content={pageTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:site_name" content={site.name} />
+{ogLocale && <meta property="og:locale" content={ogLocale} />}
+<meta property="og:image" content={image} />
+<meta property="og:image:alt" content={site.socialImage.alt} />
+{post && (
+  <>
+    <meta property="article:published_time" content={post.date} />
+    {post.updated && <meta property="article:modified_time" content={post.updated} />}
+    {post.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+  </>
+)}
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={pageTitle} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={site.socialImage.alt} />
+
+<script
+  type="application/ld+json"
+  is:inline
+  set:html={JSON.stringify(structuredData).replaceAll('<', '\\u003c')}
+/>
