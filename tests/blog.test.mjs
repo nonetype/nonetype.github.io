@@ -1243,7 +1243,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
     });
 
     await t.test('copies only the chosen block with its original spacing', async () => {
-      const blocks = page.getByRole('figure').filter({ has: page.getByRole('button', { name: 'Copy code' }) });
+      const blocks = page.getByRole('figure').filter({ has: page.getByRole('button', { name: 'Copy' }) });
       const snippets = [
         observationCode,
         '  North <ridge> & valley\n\n    14 cm\n',

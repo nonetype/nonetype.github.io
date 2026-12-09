@@ -167,7 +167,7 @@ export async function testAccessibility(t, browser, origin, hangulSample) {
       ['posts/notes/recent/', page.getByRole('article').getByRole('link', { name: 'Markdown', exact: true }), 'color', 'body', 4.5],
       ['about/', page.getByRole('combobox', { name: 'Theme', exact: true }), 'borderBottomColor', 'body', 3],
       ['search/', page.getByRole('searchbox'), 'borderTopColor', 'body', 3],
-      ['posts/winter-note/', page.getByRole('button', { name: 'Copy code' }).first(), 'borderTopColor', 'figcaption', 3],
+      ['posts/winter-note/', page.getByRole('button', { name: 'Copy' }).first(), 'borderTopColor', 'figcaption', 3],
     ]) {
       await page.goto(new URL(route, origin).href);
       for (const colorScheme of ['light', 'dark']) {
