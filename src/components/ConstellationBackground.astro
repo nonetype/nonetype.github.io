@@ -1,0 +1,210 @@
+<constellation-background aria-hidden="true"></constellation-background>
+
+<script>
+  import rendererUrl from 'virtual:constellation-renderer-url';
+
+  interface Gutter {
+    left: number;
+    width: number;
+  }
+
+  interface Space {
+    gutters: [Gutter, Gutter | undefined];
+    height: number;
+  }
+
+  interface Display {
+    svg: SVGSVGElement;
+    preferRight: boolean;
+    scale: number;
+    x: number;
+    y: number;
+  }
+
+  type Wait = { timer: number };
+  type Cycle = Wait | Display;
+  type Renderer = typeof import('../lib/constellation-animation');
+  type Ready = Pick<Renderer, 'createChart'> & { loadedAt: number };
+
+  const MIN_WAIT = 5_000;
+  const MAX_WAIT = 20_000;
+  let warmup: Promise<Ready | undefined> | undefined;
+  let attempt = 0;
+
+  function loadRenderer() {
+    if (!warmup) {
+      const url = new URL(rendererUrl, document.baseURI);
+      // Browsers can cache failed module imports for the lifetime of the page.
+      if (attempt) url.searchParams.set('retry', String(attempt));
+      attempt++;
+      warmup = import(/* @vite-ignore */ url.href)
+        .then(({ createChart }: Renderer) => ({ createChart, loadedAt: performance.now() }))
+        .catch(() => { warmup = undefined; return undefined; });
+    }
+    return warmup;
+  }
+
+  const GUTTER_PADDING = 20;
+  const MIN_SIZE = 96;
+  const MAX_SIZE = 208;
+
+  function availableSpace(): Space | undefined {
+    const { clientWidth: width, clientHeight: height } = document.documentElement;
+    const { left, right } = document.body.getBoundingClientRect();
+    const minRoom = MIN_SIZE + 2 * GUTTER_PADDING;
+    if (height < minRoom) return;
+
+    const [first, second] = [
+      { left: 0, width: left },
+      { left: right, width: width - right },
+    ].filter((gutter) => gutter.width >= minRoom);
+    if (first) return { gutters: [first, second], height };
+  }
+
+  function positionChart(display: Display, { gutters, height }: Space) {
+    const { svg, preferRight, scale, x, y } = display;
+    const gutter = (preferRight ? gutters[1] : gutters[0]) ?? gutters[0];
+    const usableWidth = gutter.width - 2 * GUTTER_PADDING;
+    const usableHeight = height - 2 * GUTTER_PADDING;
+    const maxSize = Math.min(MAX_SIZE, usableWidth, usableHeight);
+    const size = MIN_SIZE + scale * (maxSize - MIN_SIZE);
+    svg.style.setProperty('--chart-size', `${size}px`);
+    svg.style.left = `${gutter.left + GUTTER_PADDING + x * (usableWidth - size)}px`;
+    svg.style.top = `${GUTTER_PADDING + y * (usableHeight - size)}px`;
+  }
+
+  class ConstellationBackground extends HTMLElement {
+    private readonly systemDark = matchMedia('(prefers-color-scheme: dark)');
+    private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    private connection?: AbortController;
+    private cycle?: Cycle;
+    private pageShown = true;
+
+    connectedCallback() {
+      const connection = new AbortController();
+      this.connection = connection;
+      this.pageShown = true;
+      const { signal } = connection;
+      const root = document.documentElement;
+      const theme = new MutationObserver(this.refresh);
+      const resize = new ResizeObserver(this.refresh);
+      theme.observe(root, { attributes: true, attributeFilter: ['style'] });
+      resize.observe(document.body, { box: 'border-box' });
+      resize.observe(root);
+      signal.addEventListener('abort', () => {
+        theme.disconnect();
+        resize.disconnect();
+      }, { once: true });
+
+      this.systemDark.addEventListener('change', this.refresh, { signal });
+      this.reducedMotion.addEventListener('change', this.refresh, { signal });
+      document.addEventListener('visibilitychange', this.refresh, { signal });
+      window.addEventListener('load', this.refresh, { signal, once: true });
+      window.addEventListener('resize', this.refresh, { signal });
+      window.addEventListener('online', this.refresh, { signal });
+      window.addEventListener('pagehide', (event) => {
+        this.pageShown = false;
+        if (event.persisted) this.stop();
+        else this.teardown();
+      }, { signal });
+      window.addEventListener('pageshow', () => {
+        this.pageShown = true;
+        this.refresh();
+      }, { signal });
+      this.addEventListener('animationend', (event) => {
+        if (this.cycle && 'svg' in this.cycle && event.target === this.cycle.svg) {
+          this.stop();
+          this.refresh();
+        }
+      }, { signal });
+      this.refresh();
+    }
+
+    disconnectedCallback() {
+      this.teardown();
+    }
+
+    private teardown() {
+      this.connection?.abort();
+      this.connection = undefined;
+      this.stop();
+    }
+
+    private eligibleSpace(): Space | undefined {
+      if (!this.isConnected || !this.pageShown || document.readyState !== 'complete' ||
+          document.hidden || this.reducedMotion.matches) return;
+      const scheme = document.documentElement.style.colorScheme;
+      if (scheme === 'dark' || (scheme !== 'light' && this.systemDark.matches)) {
+        return availableSpace();
+      }
+    }
+
+    private readonly refresh = () => {
+      const space = this.eligibleSpace();
+      if (!space) {
+        this.stop();
+      } else if (!this.cycle) {
+        const wait: Wait = { timer: 0 };
+        this.cycle = wait;
+        const deadline = performance.now() + MAX_WAIT;
+        const ready = this.prepare(wait);
+        wait.timer = window.setTimeout(() => this.reveal(wait, ready, deadline),
+          MIN_WAIT + Math.random() * (MAX_WAIT - MIN_WAIT));
+      } else if ('svg' in this.cycle) {
+        positionChart(this.cycle, space);
+      }
+    };
+
+    private async prepare(wait: Wait) {
+      const first = await loadRenderer();
+      if (first || this.cycle !== wait || !this.eligibleSpace()) return first;
+      const retry = await loadRenderer();
+      if (!retry && this.cycle === wait) this.stop();
+      return retry;
+    }
+
+    private async reveal(wait: Wait, ready: Promise<Ready | undefined>, deadline: number) {
+      const renderer = await ready;
+      if (this.cycle !== wait) return;
+      const space = this.eligibleSpace();
+      if (!renderer || !space || renderer.loadedAt > deadline) {
+        this.stop();
+        // Don't flash a missed slot when an unusually slow connection comes back.
+        if (renderer && space) this.refresh();
+        return;
+      }
+      const display = {
+        svg: renderer.createChart(),
+        preferRight: Math.random() < 0.5,
+        scale: Math.random(),
+        x: Math.random(),
+        y: Math.random(),
+      };
+      positionChart(display, space);
+      this.cycle = display;
+      this.append(display.svg);
+    }
+
+    private stop() {
+      if (!this.cycle) return;
+      if ('timer' in this.cycle) window.clearTimeout(this.cycle.timer);
+      else if ('svg' in this.cycle) this.cycle.svg.remove();
+      this.cycle = undefined;
+    }
+  }
+
+  if (!customElements.get('constellation-background')) {
+    customElements.define('constellation-background', ConstellationBackground);
+  }
+</script>
+
+<style is:global>
+  constellation-background {
+    display: contents;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    constellation-background { display: none; }
+  }
+</style>

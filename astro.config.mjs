@@ -7,10 +7,35 @@ import * as pagefind from 'pagefind';
 import { postMarkdown, shikiConfig } from './src/lib/post-markdown.ts';
 import { site } from './src/site.ts';
 
+const RENDERER_URL_MODULE = 'virtual:constellation-renderer-url';
+const RESOLVED_RENDERER_URL_MODULE = `\0${RENDERER_URL_MODULE}`;
+const RENDERER_PATH = 'src/lib/constellation-animation.ts';
+
 export default defineConfig({
   site: site.url,
   output: 'static',
   trailingSlash: 'always',
+  vite: {
+    plugins: [{
+      name: 'constellation-renderer-url',
+      applyToEnvironment: (environment) => environment.name === 'client',
+      resolveId(id) {
+        if (id === RENDERER_URL_MODULE) return RESOLVED_RENDERER_URL_MODULE;
+      },
+      load(id) {
+        if (id !== RESOLVED_RENDERER_URL_MODULE) return;
+        if (this.environment.mode === 'dev') {
+          return `export default import.meta.env.BASE_URL.replace(/\\/?$/, '/') + ${JSON.stringify(RENDERER_PATH)};`;
+        }
+        const reference = this.emitFile({
+          type: 'chunk',
+          id: fileURLToPath(new URL(RENDERER_PATH, import.meta.url)),
+          preserveSignature: 'strict',
+        });
+        return `export default import.meta.ROLLUP_FILE_URL_${reference};`;
+      },
+    }],
+  },
   markdown: { processor: postMarkdown, shikiConfig },
   integrations: [sitemap(), {
     name: 'pagefind',

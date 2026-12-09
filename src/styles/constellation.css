@@ -1,0 +1,64 @@
+constellation-background > svg {
+  position: fixed;
+  width: var(--chart-size);
+  height: var(--chart-size);
+  color: var(--ink);
+  animation: constellation-fade 3s ease-in-out forwards;
+}
+
+constellation-background .chart-star {
+  animation: constellation-twinkle var(--twinkle-period) ease-in-out infinite;
+  animation-delay: calc(var(--formed-at) + var(--twinkle-lag));
+}
+constellation-background :is(.star-core, .star-halo, .star-glint) {
+  animation-duration: var(--entry-duration);
+  animation-delay: var(--entry-delay);
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: backwards;
+}
+constellation-background :is(.star-core, .star-halo) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+constellation-background .star-core { animation-name: constellation-core; }
+constellation-background .star-lead { --core-peak-scale: 1.32; }
+constellation-background .star-halo {
+  --halo-peak: 0.42;
+  animation-name: constellation-halo;
+}
+constellation-background .star-lead .star-halo { --halo-peak: 0.84; }
+constellation-background .star-glint { animation-name: constellation-glint; }
+
+constellation-background .constellation-edges {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 0.48;
+  stroke-linecap: round;
+  opacity: 0.18;
+}
+constellation-background .constellation-edge {
+  animation: constellation-edge cubic-bezier(.3, 0, .24, 1) backwards;
+}
+
+@keyframes constellation-core {
+  from { opacity: 0; transform: scale(.68); }
+  28% { opacity: var(--core-peak); transform: scale(var(--core-peak-scale, 1.16)); }
+  to { transform: scale(1); }
+}
+@keyframes constellation-halo {
+  from { opacity: 0; transform: scale(.7); }
+  35% { opacity: var(--halo-peak); transform: scale(1.08); }
+  to { transform: scale(1); }
+}
+@keyframes constellation-glint {
+  from { opacity: 0; }
+  26% { opacity: var(--glint-peak); }
+}
+@keyframes constellation-edge {
+  from { opacity: 0; transform: scaleX(0); }
+}
+@keyframes constellation-twinkle {
+  0%, 100% { opacity: 1; }
+  46% { opacity: .74; }
+}
+@keyframes constellation-fade { to { opacity: 0; } }
