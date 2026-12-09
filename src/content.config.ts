@@ -1,9 +1,10 @@
+import { extname } from 'node:path';
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { isCardImageFormat } from './lib/social-image';
 
 const nonemptyText = z.string().trim().min(1);
-const imageExtension = /\.(?:apng|avif|gif|jpe?g|png|svg|tiff|webp)$/i;
 const postDate = z.union([
   z.iso.date(),
   z.date().transform((date) => date.toISOString().slice(0, 10)),
@@ -28,8 +29,8 @@ const posts = defineCollection({
     cover: z.preprocess((value, ctx) => {
       const path = typeof value === 'string' ? value.trim() : '';
       const isRelative = !path.startsWith('/') && !URL.canParse(path) && !/[\\?#]/.test(path);
-      if (!isRelative || !imageExtension.test(path)) {
-        ctx.addIssue({ code: 'custom', message: 'Cover must be a post-relative path to a supported image file.' });
+      if (!isRelative || !isCardImageFormat(extname(path).slice(1))) {
+        ctx.addIssue({ code: 'custom', message: 'Cover must be a post-relative path to a PNG, JPEG, WebP, or GIF image.' });
         return z.NEVER;
       }
       return path.startsWith('./') || path.startsWith('../') ? path : `./${path}`;

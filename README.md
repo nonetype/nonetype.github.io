@@ -142,8 +142,8 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 
 글을 공유할 때 쓸 표지 파일을 글 옆에 두세요. 예를 들어 [대시보드 이미지](tests/fixtures/posts/image.png)를
 `image.png`로 복사한 뒤 글의 frontmatter에 다음 두 줄을 추가하세요.
-`cover`에는 Markdown 파일 기준 상대 경로를 적으세요. [Astro가 지원하는 이미지](https://docs.astro.build/ko/guides/images/)
-중 공유 카드용으로는 PNG나 JPEG를 권장합니다. 표지를 지정하고 `coverAlt`를 생략하거나 공백만 적으면 빌드가 실패합니다.
+`cover`에는 Markdown 파일 기준 상대 경로를 적으세요. 공유 표지에는 PNG, JPEG, WebP, GIF를 쓸 수 있습니다.
+SVG는 본문에 쓸 수 있지만 공유 표지로는 쓸 수 없습니다. 표지를 지정하고 `coverAlt`를 생략하거나 공백만 적으면 빌드가 실패합니다.
 
 ```yaml
 cover: ./image.png

@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import { isCardImageFormat } from '../lib/social-image';
 import { site } from '../site';
 
 type Props =
@@ -23,6 +24,9 @@ const { post } = Astro.props;
 const { title, description = site.description, author = site.author } = post ?? Astro.props;
 const pageTitle = `${title} | ${site.name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
+if (post?.cover && !isCardImageFormat(post.cover.format)) {
+  throw new Error(`The cover for "${title}" contains unsupported ${post.cover.format} image data.`);
+}
 const socialImage = post?.cover
   ? { path: post.cover.src, alt: post.coverAlt }
   : site.socialImage;

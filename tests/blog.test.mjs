@@ -204,10 +204,10 @@ a + b
     pageSize: 1,
   });
   const literalDescription = 'HTML에서 <T>, "</script>", &amp;를 표기하는 법';
-  const coverAlt = '북쪽 능선과 남쪽 계곡의 적설량 그래프';
-  await cp(path.join(project, 'tests/fixtures/posts/snow-depth.svg'), path.join(posts, 'ridge-cover.svg'));
+  const coverAlt = '파란색과 흰색 막대로 적설량을 비교한 대시보드';
+  await cp(path.join(project, 'tests/fixtures/posts/image.png'), path.join(posts, 'ridge-cover.png'));
   await writeFile(path.join(posts, 'revised.md'),
-    `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ncover: ./ridge-cover.svg\ncoverAlt: " ${coverAlt} "\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
+    `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ncover: ./ridge-cover.png\ncoverAlt: " ${coverAlt} "\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
   const previewSite = 'https://preview.example.test';
   rebuild('--site', previewSite);
   const single = await html('index.html');
@@ -221,8 +221,8 @@ a + b
     const image = new URL(sharingImage(head, coverAlt));
     assert.equal(image.origin, expectedOrigin);
     const asset = await readFile(path.join(dist, decodeURIComponent(image.pathname)));
-    const { width, height } = await imageMetadata(asset, image.href);
-    assert.deepEqual([width, height], [840, 120], 'the published image must be the cover fixture');
+    const { width, height, format } = await imageMetadata(asset, image.href);
+    assert.deepEqual([width, height, format], [1600, 900, 'png'], 'the published image must be the PNG cover fixture');
   };
 
   await t.test('uses the --site host for sharing images without adding thumbnails', async () => {
@@ -1409,10 +1409,13 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assertInvalidFrontmatter(`${field}: ${value}`, new RegExp(`\\b${field}\\b`)));
   }
 
+  await cp(path.join(posts, 'snow-depth.svg'), path.join(posts, 'mislabeled.png'));
   for (const [name, fields, error] of [
-    ['missing alt', 'cover: ./ridge-cover.svg', /\bcoverAlt\b/],
-    ['blank alt', 'cover: ./ridge-cover.svg\ncoverAlt: "  "', /\bcoverAlt\b/],
-    ['absolute path', 'cover: /src/assets/favicon.svg\ncoverAlt: 아이콘', /\bcover\b/],
+    ['missing alt', 'cover: ./ridge-cover.png', /\bcoverAlt\b/],
+    ['blank alt', 'cover: ./ridge-cover.png\ncoverAlt: "  "', /\bcoverAlt\b/],
+    ['absolute path', 'cover: /src/content/posts/ridge-cover.png\ncoverAlt: 대시보드', /\bcover\b/],
+    ['an SVG file', 'cover: ./snow-depth.svg\ncoverAlt: 그래프', /\bcover\b/i],
+    ['SVG data in a PNG file', 'cover: ./mislabeled.png\ncoverAlt: 그래프', /cover.*svg/i],
     ['remote URL', 'cover: https://example.test/card.png\ncoverAlt: 표지', /\bcover\b/],
     ['a non-image in a draft', 'draft: true\ncover: ./revised.md\ncoverAlt: 표지', /\bcover\b/],
     ['missing image', 'cover: ./missing-card.png\ncoverAlt: 없는 표지', /missing-card\.png/],
