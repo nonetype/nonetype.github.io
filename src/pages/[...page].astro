@@ -14,9 +14,8 @@ const { page } = Astro.props;
 const title = page.currentPage === 1 ? 'Posts' : `Posts · Page ${page.currentPage}`;
 ---
 
-<Layout title={title}>
+<Layout title={title} hideFooter>
   <h1>Posts</h1>
-  <p>{site.description}</p>
   <PostList posts={page.data} />
   <Pagination page={page} />
 </Layout>

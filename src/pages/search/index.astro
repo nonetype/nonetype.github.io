@@ -12,7 +12,7 @@ const unavailableMessage = import.meta.env.DEV
 <Layout title="Search posts">
   <h1>Search posts</h1>
   {unavailableMessage ? (
-    <p>{unavailableMessage}</p>
+    <p class="empty-list">{unavailableMessage}</p>
   ) : (
     <>
       <form class="post-search" role="search" aria-label="Search posts">
@@ -34,33 +34,48 @@ const unavailableMessage = import.meta.env.DEV
 </Layout>
 
 <style>
-  .search-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-sm);
+  .post-search label {
+    display: block;
+    margin-block-end: var(--space-sm);
+    color: var(--muted);
+    font-size: var(--font-size-meta);
   }
-
+  .search-controls { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
   input, button {
     min-height: var(--touch-target-size);
-    padding: var(--space-xs) var(--space-sm);
     border: var(--border-width) solid var(--muted);
     border-radius: var(--radius-sm);
     background: var(--paper);
     color: var(--ink);
     font: inherit;
   }
-
   input {
     flex: 1 1 12rem;
     min-width: 0;
+    padding: var(--space-sm) var(--space-md);
+    background: var(--prose-tint);
+    font-size: var(--font-size-reading);
   }
-
+  input::placeholder { color: var(--muted); opacity: 1; }
   input::-webkit-search-cancel-button { display: none; }
-  button[aria-disabled="true"] { opacity: 0.65; }
-  .search-status { margin-block: var(--space-md) 0; }
-  .search-results { list-style: none; padding: 0; }
+  button { padding-inline: var(--space-md); cursor: pointer; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button[aria-disabled="true"] { color: var(--muted); cursor: progress; }
+  .search-status {
+    margin-block: var(--space-lg) var(--space-sm);
+    color: var(--muted);
+    font-size: var(--font-size-meta);
+  }
+  .search-results { list-style: none; margin: 0 0 var(--space-md); padding: 0; }
   .search-results:empty { display: none; }
-  .search-results > :global(li + li) { border-top: var(--border-width) solid var(--rule); }
-  .search-results :global(h2) { font-size: var(--font-size-list-title); }
-  .search-results :global(mark) { background: var(--accent); color: var(--paper); }
+  .search-results > :global(li) {
+    padding-block: var(--space-md);
+    border-block-start: var(--border-width) solid var(--rule);
+  }
+  .search-results :global(h2) {
+    margin: 0;
+    font: 500 var(--font-size-list-title)/var(--line-height-heading) var(--display-font);
+  }
+  .search-results :global(p) { margin: var(--space-sm) 0 0; }
+  .search-results :global(mark) { background: var(--prose-tint); color: var(--ink); font-weight: 650; }
 </style>

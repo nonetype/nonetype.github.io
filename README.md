@@ -66,13 +66,14 @@ author: "김하늘"
 글 상단에는 발행일과 예상 읽기 시간이 나옵니다. `updated`를 적으면 수정일도 표시합니다.
 읽기 시간은 Markdown 본문을 공백으로 나눈 단어 수를 기준으로 합니다.
 분당 200단어로 계산해 분 단위로 올림하며, 가장 짧은 글도 1분으로 표시합니다.
-태그나 카테고리를 누르면 같은 태그나 카테고리의 글을 볼 수 있습니다.
+글 머리글에서 태그나 카테고리 이름을 누르면 같은 주제의 글을 볼 수 있습니다.
 
 ### 본문 서식
 
 글 제목은 이미 `h1`입니다. 본문에서 `## 설치`, `### Linux`처럼 절과 하위 절을 구분하면
 스크린 리더에서 제목 단계로 탐색할 수 있고 **목차**에도 같은 구조가 나타납니다. 넓은 화면에서는
-글을 스크롤해도 본문 왼쪽에 목차가 보입니다. 좁은 화면에서는 첫 문단 앞에 나옵니다.
+절 제목이 세 개 이상인 글을 스크롤해도 본문 왼쪽에 목차가 보입니다.
+짧은 목차와 좁은 화면의 목차는 첫 문단 앞에 나옵니다.
 **목차**를 눌러 목록을 접거나 펼치고, 절 제목을 눌러 그 절로 이동하세요.
 제목 옆의 `#` 링크 주소를 복사하면 그 절을 공유할 수 있습니다. 제목이 없는 글에는 목차가 나오지 않습니다.
 
@@ -88,6 +89,7 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 
 ### 공개한 글 찾기
 
+홈에는 최신 글 목록과 **About**, 돋보기 검색 링크가 있습니다.
 홈과 태그·카테고리별 목록은 제목 오른쪽에 발행일을 표시합니다.
 좁은 화면에서는 날짜가 제목 아래에 나옵니다. 공개 글을 구독하려면 사이트 주소 끝에
 `/rss.xml`을 붙여 RSS 리더에 등록하세요. 피드는 초안을 제외하고 최신 글부터 보여 줍니다.
@@ -101,11 +103,12 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 검색창은 HTML로 표시하고, 검색 엔진과 색인은 검색어를 입력할 때 불러옵니다.
 개발 서버에서는 색인을 만들지 않습니다. 로컬에서 검색하려면 빌드한 뒤 `npm run preview`를 실행하세요.
 
-머리글의 **아카이브**(`/archive/`)에서 모든 공개 글을 발행 연도와 월별로 볼 수 있습니다.
+글이나 About 페이지 하단의 **Archive**(`/archive/`)에서 모든 공개 글을 발행 연도와 월별로 볼 수 있습니다.
 각 달에는 최근에 발행한 글부터 나오며, 제목을 누르면 본문으로 이동합니다.
 
-머리글의 **태그 목록**(`/tags/`)과 **카테고리 목록**(`/categories/`)에는 공개 글에 쓰인
-이름과 글 수가 나옵니다. 예를 들어 `/tags/Markdown/`은 `Markdown` 태그의 글을,
+글 머리글의 **Tags**(`/tags/`)와 **Categories**(`/categories/`)를 누르면 전체 이름과 글 수가 나옵니다.
+주제별 목록에서도 **All tags** 또는 **All categories**로 전체 목록에 갈 수 있습니다.
+예를 들어 `/tags/Markdown/`은 `Markdown` 태그의 글을,
 `/categories/Blog/`는 `Blog` 카테고리의 글을 보여 줍니다. 카테고리가 여러 개인 글은
 각 카테고리에 나타납니다. 태그별·카테고리별 글 목록은 발행일이 최근인 순서로 정렬하고
 `site.pageSize`에 맞춰 페이지를 나눕니다.
@@ -153,12 +156,12 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 | 항목 | 쓰임 |
 | --- | --- |
 | `name` | 사이트 머리글과 페이지 제목에 표시할 이름 |
-| `description` | 글 목록에 표시할 소개. 설명이 없는 글의 기본 메타 설명으로도 사용합니다. |
+| `description` | RSS 피드 설명과 페이지의 기본 메타 설명 |
 | `lang` | HTML 문서의 언어 태그. `ko`는 Open Graph에서 `ko_KR`로 표시합니다. 언어와 지역을 정할 수 없으면 `og:locale`은 생략합니다. |
 | `url` | `https://`를 포함한 배포 주소. Astro가 각 페이지의 대표 URL(`canonical`)을 만들 때 사용합니다. |
-| `author` | 사이드바에 표시할 작성자 이름. 페이지 메타데이터의 기본 작성자 이름으로도 사용합니다. |
+| `author` | 페이지 메타데이터에 쓸 기본 작성자 이름 |
 | `socialImage` | [공유 카드 이미지의 주소와 대체 텍스트](#이미지-관리하기) |
-| `socialLinks` | 페이지 하단에 표시할 링크 배열. 항목마다 `label`에 표시 이름, `href`에 프로필 URL을 적으세요. 빈 배열이면 표시하지 않습니다. |
+| `socialLinks` | 홈과 그 다음 목록 페이지를 제외한 페이지 하단에 표시할 링크 배열. 항목마다 `label`에 표시 이름, `href`에 프로필 URL을 적으세요. 빈 배열이면 표시하지 않습니다. |
 | `pageSize` | 목록 한 페이지에 표시할 글 수. 양의 정수를 사용하세요. |
 
 Open Graph와 Twitter Card는 페이지 제목과 설명, [기본 공유 이미지](public/social-card.png)를 사용합니다.
@@ -179,11 +182,11 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 
 사이트의 링크 색을 바꾸려면 `--accent`의 `light-dark()` 값을 수정하세요.
 첫 번째 색은 라이트 테마에, 두 번째 색은 다크 테마에 적용됩니다.
-개발 서버에서 글을 열고 **화면 테마**를 바꿔 두 배경에서 링크가 잘 보이는지 확인하세요.
+개발 서버에서 글을 열고 페이지 하단의 **Theme**을 바꿔 두 배경에서 링크가 잘 보이는지 확인하세요.
 
-처음 방문하면 블로그는 기기의 테마를 따릅니다. 머리글의 **화면 테마**에서 **라이트**나
-**다크**를 고르면 이 브라우저에 선택이 저장됩니다. 기기의 테마 변경을 다시 따르려면
-**시스템**을 고르세요. 브라우저가 저장을 차단하면 수동 선택은 현재 페이지에만 적용됩니다.
+처음 방문하면 블로그는 기기의 테마를 따릅니다. About 또는 글 페이지 하단의 **Theme**에서
+**Light**나 **Dark**를 고르면 홈에도 같은 테마가 적용됩니다. 기기의 테마 변경을 다시 따르려면
+**System**을 고르세요. 브라우저가 저장을 차단하면 수동 선택은 현재 페이지에만 적용됩니다.
 `light-dark()`를 지원하지 않는 브라우저에서는 선택한 테마에 맞는 브라우저 기본 색상을 사용합니다.
 
 다크모드에서 좌우 여백이 충분하면 본문 바깥에 별자리가 하나씩 나타납니다.
@@ -202,24 +205,25 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 페이지 좌우 여백과 메뉴 간격이 함께 바뀝니다.
 작은 화면이나 터치 기기에서는 `--touch-target-size`로 메뉴 링크와 테마 선택기의 최소 높이를 정합니다.
 `--border-width`는 구분선과 표 테두리의 두께를, `--content-width`는 본문 최대 너비를 정합니다.
-포스트의 줄 길이는 `--post-measure`로 제한합니다. 넓은 화면에서 목차의 너비는
-`--post-outline-width`로, 작성자 사이드바의 너비는 `--sidebar-width`로 조정하세요.
+본문의 줄 길이는 `--post-measure`로 제한합니다. 넓은 화면에서 목차의 너비는
+`--post-outline-width`로 조정하세요.
 
 ### 공통 레이아웃
 
+홈은 [Hallmark의 Index-First](https://github.com/Nutlope/hallmark/blob/main/skills/hallmark/references/macrostructures/13-index-first.md)를 참고해
+소개 배너나 사이드바 없이 글 목록부터 보여 줍니다.
+
 -   [Layout.astro](src/layouts/Layout.astro)에서 모든 페이지의 본문 배치를 관리합니다.
     [PageMetadata.astro](src/components/PageMetadata.astro)가 대표 URL, 공유 카드와 JSON-LD를 출력합니다.
-    머리글은 [Header.astro](src/components/Header.astro)에서, 주 메뉴의 링크는
-    [Navigation.astro](src/components/Navigation.astro)에서 바꾸세요.
-    [Sidebar.astro](src/components/Sidebar.astro)는 작성자 소개 링크를 넓은 화면에서는 본문 오른쪽에,
-    좁은 화면에서는 본문 아래에 표시합니다. [Footer.astro](src/components/Footer.astro)는
-    `socialLinks`가 비어 있으면 푸터를 출력하지 않습니다.
+    [Header.astro](src/components/Header.astro)에 사이트 이름과 About, 검색 링크가 있습니다.
+    [Footer.astro](src/components/Footer.astro)는 연월별 아카이브, RSS, 소셜 링크와 테마 선택기를 표시합니다.
+    홈과 그 다음 목록 페이지에는 푸터가 없습니다.
 -   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
     날짜와 제목만 표시하려면 아카이브처럼 `compact`를 함께 넘기세요.
     이전·다음 페이지 링크가 필요하면 [Pagination.astro](src/components/Pagination.astro)에
     `paginate()`가 만든 `page`를 넘기세요.
-    목록과 본문에 공통으로 표시하는 발행일, 제목, 요약, 태그와 카테고리 링크는
-    [PostSummary.astro](src/components/PostSummary.astro)에서 바꾸세요.
+    글 머리글의 읽기 시간과 태그·카테고리 링크는
+    [포스트 페이지](src/pages/posts/%5B...id%5D.astro)에서 표시합니다.
 -   주소별 페이지 구성과 Markdown 본문 렌더링은 [src/pages/](src/pages/)에 있습니다.
     글의 공개 조건이나 정렬 순서를 바꾸려면 [src/lib/posts.ts](src/lib/posts.ts)를 수정하세요.
 

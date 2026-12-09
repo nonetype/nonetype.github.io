@@ -7,6 +7,8 @@ const { title, description } = frontmatter;
 ---
 
 <Layout title={title} description={description}>
-  <h1>{title}</h1>
-  <Prose><Content /></Prose>
+  <article class="profile">
+    <h1>{title}</h1>
+    <Prose><Content /></Prose>
+  </article>
 </Layout>

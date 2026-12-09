@@ -5,11 +5,11 @@ import ConstellationBackground from '../components/ConstellationBackground.astro
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import PageMetadata from '../components/PageMetadata.astro';
-import Sidebar from '../components/Sidebar.astro';
 import { site } from '../site';
 import '../styles/theme.css';
 
-type Props = ComponentProps<typeof PageMetadata>;
+type Props = ComponentProps<typeof PageMetadata> & { hideFooter?: boolean };
+const { hideFooter = false, ...metadata } = Astro.props;
 ---
 
 <!doctype html>
@@ -37,10 +37,13 @@ type Props = ComponentProps<typeof PageMetadata>;
         restoreTheme();
         document.addEventListener('DOMContentLoaded', () => {
           const picker = document.querySelector('.theme-picker');
-          const select = picker.querySelector('select');
-          const syncThemeFromStorage = () => { select.value = restoreTheme(); };
+          const select = picker?.querySelector('select');
+          const syncThemeFromStorage = () => {
+            const theme = restoreTheme();
+            if (select) select.value = theme;
+          };
           syncThemeFromStorage();
-          select.addEventListener('change', () => {
+          select?.addEventListener('change', () => {
             rootStyle.colorScheme = select.value === 'system' ? '' : select.value;
             try {
               if (rootStyle.colorScheme) localStorage.setItem(key, rootStyle.colorScheme);
@@ -53,20 +56,17 @@ type Props = ComponentProps<typeof PageMetadata>;
           window.addEventListener('storage', (event) => {
             if (event.key === key || event.key === null) syncThemeFromStorage();
           });
-          picker.hidden = false;
+          if (picker) picker.hidden = false;
         });
       }
     </script>
-    <PageMetadata {...Astro.props} />
+    <PageMetadata {...metadata} />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
     <Header />
-    <div class="site-content">
-      <main id="main" tabindex="-1"><slot /></main>
-      <Sidebar />
-    </div>
-    <Footer />
+    <main id="main" tabindex="-1"><slot /></main>
+    {!hideFooter && <Footer />}
     <ConstellationBackground />
   </body>
 </html>

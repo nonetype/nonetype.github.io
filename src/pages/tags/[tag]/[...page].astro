@@ -22,7 +22,8 @@ const title = page.currentPage === 1 ? heading : `${heading} · Page ${page.curr
 ---
 
 <Layout title={title}>
-  <h1>{heading}</h1>
+  <a class="parent-link" href="/tags/">All tags</a>
+  <h1>{tag}</h1>
   <PostList posts={page.data} />
   <Pagination page={page} />
 </Layout>

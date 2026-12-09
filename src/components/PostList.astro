@@ -1,6 +1,5 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import PostSummary from './PostSummary.astro';
 
 interface Props {
   posts: ReadonlyArray<CollectionEntry<'posts'>>;
@@ -11,12 +10,25 @@ const { posts, compact = false } = Astro.props;
 ---
 
 {posts.length === 0 ? (
-  <p>No posts yet.</p>
+  <p class="empty-list">No posts yet.</p>
 ) : (
   <ul class={compact ? 'post-list-compact' : 'post-list'} role="list">
-    {posts.map(({ id, data }) => (
+    {posts.map(({ id, data: { title, date, description } }) => (
       <li>
-        <PostSummary data={data} href={`/posts/${id}/`} compact={compact} />
+        {compact ? (
+          <>
+            <time datetime={date}>{date}</time>
+            <a href={`/posts/${id}/`}>{title}</a>
+          </>
+        ) : (
+          <>
+            <div class="post-summary-heading">
+              <h2><a href={`/posts/${id}/`}>{title}</a></h2>
+              <time datetime={date}>{date}</time>
+            </div>
+            {description && <p>{description}</p>}
+          </>
+        )}
       </li>
     ))}
   </ul>

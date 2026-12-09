@@ -9,7 +9,7 @@ const { page } = Astro.props;
 ---
 
 {page.lastPage > 1 && (
-  <nav aria-label="Post pagination">
+  <nav class="pagination" aria-label="Post pagination">
     {page.url.prev && <a href={page.url.prev} rel="prev">Previous page</a>}
     <span>{page.currentPage} / {page.lastPage}</span>
     {page.url.next && <a href={page.url.next} rel="next">Next page</a>}
