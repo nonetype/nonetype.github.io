@@ -11,7 +11,7 @@ const { posts, compact = false } = Astro.props;
 ---
 
 {posts.length === 0 ? (
-  <p>아직 공개한 글이 없습니다.</p>
+  <p>No posts yet.</p>
 ) : (
   <ul class={compact ? 'post-list-compact' : 'post-list'} role="list">
     {posts.map(({ id, data }) => (

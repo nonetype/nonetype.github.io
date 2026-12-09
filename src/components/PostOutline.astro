@@ -12,7 +12,7 @@ const { items } = Astro.props;
 <ol>
   {items.map(({ slug, text, children }) => (
     <li>
-      <a href={`#${slug}`}>{text.trim() || '제목 없음'}</a>
+      <a href={`#${slug}`}>{text.trim() || 'Untitled heading'}</a>
       {children.length > 0 && <PostOutline items={children} />}
     </li>
   ))}

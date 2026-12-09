@@ -1,15 +1,15 @@
 ---
-title: "작성자 소개"
-description: "보안 연구자 nonetype의 관심 연구 분야와 소셜 링크입니다."
+title: "About the author"
+description: "Research interests and profiles of Wonyoung Jung, a security researcher who goes by nonetype."
 ---
 
-보안 연구자 Wonyoung Jung입니다. 온라인에서는 nonetype이라는 이름을 씁니다.
+I'm Wonyoung Jung, a security researcher. I go by nonetype online.
 
-## 연구 분야
+## <span id="연구-분야">Research interests</span>
 
-퍼징, 취약점 분석, 바이너리 분석에 관심이 있습니다.
+I'm interested in fuzzing, vulnerability analysis, and binary analysis.
 
-## 소셜 링크
+## <span id="소셜-링크">Find me online</span>
 
 - [GitHub · nonetype](https://github.com/nonetype)
 - [Twitter/X · @nonetype_pwn](https://twitter.com/nonetype_pwn)

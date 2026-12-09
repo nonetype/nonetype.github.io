@@ -60,6 +60,8 @@ function setupSearch(form: HTMLFormElement) {
 
   const appendResults = async (search: Search) => {
     const offset = list.childElementCount;
+    const count = search.results.length;
+    const summary = `${count} ${count === 1 ? 'result' : 'results'} for "${search.term}"`;
     more.setAttribute('aria-disabled', 'true');
     try {
       const batch = search.results.slice(offset, offset + BATCH_SIZE);
@@ -67,16 +69,16 @@ function setupSearch(form: HTMLFormElement) {
       if (current !== search) return;
       const items = data.map(resultItem);
       list.append(...items);
-      status.textContent = `${search.term}에 대한 결과 ${search.results.length}건`;
+      status.textContent = summary;
       if (document.activeElement === more) {
         (items[0]?.querySelector('a') ?? input).focus();
       }
-      more.hidden = list.childElementCount === search.results.length;
+      more.hidden = list.childElementCount === count;
     } catch {
       if (current !== search) return;
       status.textContent = offset === 0
-        ? '검색 결과를 불러오지 못했습니다.'
-        : `${search.term}에 대한 결과 ${search.results.length}건. 결과를 더 불러오지 못했습니다.`;
+        ? 'Could not load search results.'
+        : `${summary}. Could not load more results.`;
       if (offset === 0) current = undefined;
     } finally {
       if (current === search) more.removeAttribute('aria-disabled');
@@ -94,7 +96,7 @@ function setupSearch(form: HTMLFormElement) {
     } catch {
       if (current !== search) return;
       current = undefined;
-      status.textContent = '검색을 사용할 수 없습니다. 잠시 후 페이지를 새로고침해 주세요.';
+      status.textContent = 'Search is unavailable. Refresh the page to try again.';
     }
   };
 
@@ -105,7 +107,7 @@ function setupSearch(form: HTMLFormElement) {
     list.replaceChildren();
     more.hidden = true;
     more.removeAttribute('aria-disabled');
-    const message = term ? '검색 중…' : '';
+    const message = term ? 'Searching…' : '';
     if (status.textContent !== message) status.textContent = message;
     if (!term) return;
     const search: Search = { term, results: [] };

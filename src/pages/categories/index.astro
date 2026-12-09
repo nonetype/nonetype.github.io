@@ -8,12 +8,12 @@ const categories = [...await getPostsByLabel('categories')]
   .sort(([a], [b]) => a.localeCompare(b, site.lang));
 ---
 
-<Layout title="카테고리 목록">
-  <h1>카테고리 목록</h1>
-  {categories.length === 0 ? <p>아직 공개한 글에 카테고리가 없습니다.</p> : (
+<Layout title="Categories">
+  <h1>Categories</h1>
+  {categories.length === 0 ? <p>No posts have categories yet.</p> : (
     <ul>
       {categories.map(([category, posts]) => (
-        <li><a href={labelHref('categories', category)}>{category}</a> · 글 {posts.length}개</li>
+        <li><a href={labelHref('categories', category)}>{category}</a> · {posts.length} {posts.length === 1 ? 'post' : 'posts'}</li>
       ))}
     </ul>
   )}

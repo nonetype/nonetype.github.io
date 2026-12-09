@@ -241,7 +241,7 @@ export async function testConstellations(t, browser, origin) {
   await t.test('cancels and restarts when theme, motion preference, available space or visibility changes', async (t) => {
     const page = await openPost(t, browser, origin, 0.999);
     const svg = page.locator(chart);
-    const picker = page.getByRole('combobox', { name: '화면 테마' });
+    const picker = page.getByRole('combobox', { name: 'Theme' });
     const show = async () => {
       // Chromium delivers media and resize events during rendering, outside Playwright's timer clock.
       await page.evaluate(() => new Promise((resolve) => {
@@ -314,7 +314,7 @@ export async function testConstellations(t, browser, origin) {
       if (++attempts === 1) await route.abort();
       else retry = route;
     });
-    await page.getByRole('combobox', { name: '화면 테마' }).selectOption('dark');
+    await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark');
     await t.waitFor(() => assert.ok(retry), { timeout: 2000 });
     await page.clock.fastForward(15_000);
     await retry.continue();
@@ -330,7 +330,7 @@ export async function testConstellations(t, browser, origin) {
     const svg = page.locator(chart);
     let failures = 0;
     await page.route(/\.js(?:\?|$)/, async (route) => { await route.abort(); failures++; }, { times: 2 });
-    await page.getByRole('combobox', { name: '화면 테마' }).selectOption('dark');
+    await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark');
     await t.waitFor(() => assert.equal(failures, 2));
     await page.clock.fastForward(30_000);
     assert.equal(await svg.count(), 0, 'do not keep retrying a broken asset');
@@ -346,7 +346,7 @@ export async function testConstellations(t, browser, origin) {
     const svg = page.locator(chart);
     let slow;
     await page.route('**/*.js', (route) => { slow = route; }, { times: 1 });
-    await page.getByRole('combobox', { name: '화면 테마' }).selectOption('dark');
+    await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark');
     await page.clock.fastForward(23_000);
     await t.waitFor(() => assert.ok(slow));
     await slow.continue();
@@ -359,7 +359,7 @@ export async function testConstellations(t, browser, origin) {
 
   await t.test('defers drawing styles and ignores downloads from a previous wait', async (t) => {
     const page = await openPost(t, browser, origin, 0, 'light');
-    const picker = page.getByRole('combobox', { name: '화면 테마' });
+    const picker = page.getByRole('combobox', { name: 'Theme' });
     const svg = page.locator(chart);
     let download;
     await page.route('**/*.js', (route) => { download = route; }, { times: 1 });

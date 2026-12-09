@@ -3,22 +3,23 @@ import PostList from '../../components/PostList.astro';
 import Layout from '../../layouts/Layout.astro';
 import { getPublishedPosts } from '../../lib/posts';
 
+const monthName = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' });
 const byYear = Map.groupBy(await getPublishedPosts(), ({ data }) => data.date.slice(0, 4));
 const archive = Array.from(byYear, ([year, posts]) => ({
   year,
-  months: Map.groupBy(posts, ({ data }) => Number(data.date.slice(5, 7))),
+  months: Map.groupBy(posts, ({ data }) => monthName.format(new Date(data.date))),
 }));
 ---
 
-<Layout title="아카이브">
-  <h1>아카이브</h1>
-  {archive.length === 0 && <p>아직 공개한 글이 없습니다.</p>}
+<Layout title="Archive">
+  <h1>Archive</h1>
+  {archive.length === 0 && <p>No posts yet.</p>}
   {archive.map(({ year, months }) => (
     <section>
-      <h2>{year}년</h2>
+      <h2>{year}</h2>
       {Array.from(months, ([month, posts]) => (
         <section>
-          <h3>{month}월</h3>
+          <h3>{month}</h3>
           <PostList posts={posts} compact />
         </section>
       ))}

@@ -9,9 +9,9 @@ const { page } = Astro.props;
 ---
 
 {page.lastPage > 1 && (
-  <nav aria-label="글 목록 페이지">
-    {page.url.prev && <a href={page.url.prev} rel="prev">이전 페이지</a>}
+  <nav aria-label="Post pagination">
+    {page.url.prev && <a href={page.url.prev} rel="prev">Previous page</a>}
     <span>{page.currentPage} / {page.lastPage}</span>
-    {page.url.next && <a href={page.url.next} rel="next">다음 페이지</a>}
+    {page.url.next && <a href={page.url.next} rel="next">Next page</a>}
   </nav>
 )}

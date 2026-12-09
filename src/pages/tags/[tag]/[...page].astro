@@ -17,8 +17,8 @@ export const getStaticPaths = (async ({ paginate }) => {
 }) satisfies GetStaticPaths;
 
 const { tag, page } = Astro.props;
-const heading = `태그: ${tag}`;
-const title = page.currentPage === 1 ? heading : `${heading} · ${page.currentPage}페이지`;
+const heading = `Tag: ${tag}`;
+const title = page.currentPage === 1 ? heading : `${heading} · Page ${page.currentPage}`;
 ---
 
 <Layout title={title}>

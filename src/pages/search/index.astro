@@ -3,30 +3,30 @@ import Layout from '../../layouts/Layout.astro';
 import { getPublishedPosts } from '../../lib/posts';
 
 const unavailableMessage = import.meta.env.DEV
-  ? '개발 모드에서는 검색할 수 없습니다. 빌드 후 미리보기에서 사용할 수 있습니다.'
+  ? 'Search is unavailable in development mode. Build the site and open the preview to search.'
   : (await getPublishedPosts()).length === 0
-    ? '아직 공개한 글이 없습니다.'
+    ? 'No posts yet.'
     : undefined;
 ---
 
-<Layout title="글 검색">
-  <h1>글 검색</h1>
+<Layout title="Search posts">
+  <h1>Search posts</h1>
   {unavailableMessage ? (
     <p>{unavailableMessage}</p>
   ) : (
     <>
-      <form class="post-search" role="search" aria-label="글 검색">
-        <label for="search-query">사이트 검색</label>
+      <form class="post-search" role="search" aria-label="Search posts">
+        <label for="search-query">Search the blog</label>
         <div class="search-controls">
-          <input id="search-query" type="search" placeholder="글 제목과 본문 검색" autocomplete="off" disabled />
-          <button type="button" data-clear disabled>비우기</button>
+          <input id="search-query" type="search" placeholder="Search post titles and text" autocomplete="off" disabled />
+          <button type="button" data-clear disabled>Clear</button>
         </div>
         <p class="search-status" role="status"></p>
         <ul class="search-results" role="list"></ul>
-        <button type="button" data-more hidden>결과 더 보기</button>
+        <button type="button" data-more hidden>Show more results</button>
       </form>
       <noscript>
-        <p>글을 검색하려면 자바스크립트를 켜 주세요. <a href="/archive/">아카이브</a>에서 글을 찾아볼 수도 있습니다.</p>
+        <p>Enable JavaScript to search posts, or <a href="/archive/">browse the archive</a>.</p>
       </noscript>
       <script src="./_search.ts"></script>
     </>

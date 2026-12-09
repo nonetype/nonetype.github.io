@@ -31,7 +31,7 @@ export const postMarkdown = satteri({
     listItem(item, ctx) {
       const paragraph = item.children[0];
       if (item.checked == null || paragraph?.type !== 'paragraph') return;
-      const name = ctx.textContent(paragraph, { includeHtml: false }).trim() || '작업 항목';
+      const name = ctx.textContent(paragraph, { includeHtml: false }).trim() || 'Task item';
       ctx.setField(item, 'data', { hProperties: { dataTaskName: name } });
     },
   }, {
@@ -96,7 +96,7 @@ export const postMarkdown = satteri({
             type: 'element', tagName: 'a',
             properties: {
               className: ['heading-permalink'], href: `#${id}`,
-              ariaLabel: `${ctx.textContent(node).trim() || '제목 없음'} 고유 링크`,
+              ariaLabel: `Permalink to ${ctx.textContent(node).trim() || 'Untitled heading'}`,
               dataPagefindIgnore: 'all',
             },
             children: [],
