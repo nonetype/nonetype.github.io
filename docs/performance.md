@@ -171,12 +171,12 @@ npm ci
 mkdir -p .astro
 work=$(mktemp -d "$PWD/.astro/post-links-XXXXXX")
 posts=src/content/posts
-mkdir -p "$work/before/$posts"
+mkdir "$work/before"
 tar --exclude="$posts" -cf - astro.config.mjs src public | tar -xf - -C "$work/before"
+cp -R tests/fixtures/posts "$work/before/$posts"
 cp "$posts/welcome.md" "$work/before/$posts/"
 awk 'NR == 2 { print "tags: [Markdown]" } { print }' tests/fixtures/posts/winter-note.md \
   > "$work/before/$posts/winter-note.md"
-cp tests/fixtures/posts/snow-depth.svg "$work/before/$posts/"
 cp -R "$work/before" "$work/after"
 
 cli="$PWD/node_modules/.bin/astro"

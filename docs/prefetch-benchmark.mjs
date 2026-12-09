@@ -10,7 +10,7 @@ if (!process.env.CHROME_BIN || !before || !after || !['preview', 'cacheable'].in
 }
 const network = { offline: false, latency: 80, downloadThroughput: 500_000, uploadThroughput: 125_000 };
 const dwellMs = 250;
-const paths = { '/': '/posts/welcome/', '/posts/welcome/': '/posts/winter-note/' };
+const destinationByStartPath = { '/': '/posts/welcome/', '/posts/welcome/': '/posts/winter-note/' };
 
 function markTitlePaint(target) {
   if (location.pathname !== target) return;
@@ -75,7 +75,7 @@ async function checkExcludedLinks(browser, origin) {
 async function sample(browser, { side, origin, replies }, from, input) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
   try {
-    const target = paths[from];
+    const target = destinationByStartPath[from];
     const requests = await trackTransfers(page);
     if (target) await page.addInitScript(markTitlePaint, target);
     const response = await page.goto(origin + from, { waitUntil: 'networkidle' });
@@ -143,8 +143,8 @@ try {
   }
   const samples = [];
   for (let run = 1; run <= 5; run++) {
-    for (const from of [...Object.keys(paths), '/search/']) {
-      for (const input of paths[from] ? ['direct', 'hover', 'focus'] : ['idle']) {
+    for (const from of [...Object.keys(destinationByStartPath), '/search/']) {
+      for (const input of destinationByStartPath[from] ? ['direct', 'hover', 'focus'] : ['idle']) {
         for (const build of builds) samples.push({ run, ...await sample(browser, build, from, input) });
       }
     }
