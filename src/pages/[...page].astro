@@ -16,6 +16,6 @@ const title = page.currentPage === 1 ? 'Posts' : `Posts · Page ${page.currentPa
 
 <Layout title={title} postIndex>
   <h1>Posts</h1>
-  <PostList posts={page.data} />
+  <PostList posts={page.data} prefetch={page.currentPage === 1 ? site.postLinkPrefetch : undefined} />
   <Pagination page={page} />
 </Layout>

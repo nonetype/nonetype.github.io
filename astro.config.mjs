@@ -13,6 +13,7 @@ const RENDERER_PATH = 'src/lib/constellation-animation.ts';
 
 export default defineConfig({
   site: site.url,
+  prefetch: site.postLinkPrefetch !== undefined,
   output: 'static',
   trailingSlash: 'always',
   vite: {
