@@ -17,10 +17,22 @@ import { testAccessibility } from './accessibility.mjs';
 import { testConstellations } from './constellations.mjs';
 
 const textContent = (node) => node.children?.map(textContent).join('') ?? node.value;
+const metaValues = (head, key) => {
+  const attr = key.startsWith('twitter:') ? 'name' : 'property';
+  return querySelectorAll(head, `meta[${attr}="${key}"]`).map((tag) => tag.attributes.content);
+};
 const structuredData = (head) => {
-  const scripts = querySelectorAll(head, 'script[type="application/ld+json"]');
+  const scripts = querySelectorAll(head, 'script[type="application/ld+json"][data-page-metadata]');
   assert.equal(scripts.length, 1);
   return JSON.parse(textContent(scripts[0]));
+};
+const sharingImage = (head, expectedAlt) => {
+  const { image } = structuredData(head);
+  for (const key of ['og:image', 'twitter:image']) {
+    assert.deepEqual(metaValues(head, key), [image], key);
+    assert.deepEqual(metaValues(head, `${key}:alt`), [expectedAlt], `${key}:alt`);
+  }
+  return image;
 };
 const project = fileURLToPath(new URL('../', import.meta.url));
 const cli = fileURLToPath(new URL(astro.bin.astro, import.meta.resolve('astro/package.json')));
@@ -73,13 +85,6 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     querySelector(document, 'head link[rel="alternate"][type="application/rss+xml"]')?.attributes.href;
   const rebuild = (...args) => execFileSync(process.execPath, [cli, 'build', ...args], { cwd: root, stdio: 'pipe' });
 
-  await writeFile(path.join(root, 'src/pages/frontmatter.json.js'), `
-    import { getCollection } from 'astro:content';
-    export async function GET() {
-      const posts = await getCollection('posts');
-      return Response.json(Object.fromEntries(posts.map(({ id, data }) => [id, data])));
-    }
-  `);
   await writeFile(path.join(posts, 'private.md'),
     '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다. 관측소 내부 기록입니다.\n');
   const welcome = path.join(posts, 'welcome.md');
@@ -205,8 +210,10 @@ a + b
     postLinkPrefetch: 'hover',
   });
   const literalDescription = 'HTML에서 <T>, "</script>", &amp;를 표기하는 법';
+  const coverAlt = '파란색과 흰색 막대로 적설량을 비교한 대시보드';
+  await cp(path.join(project, 'tests/fixtures/posts/image.png'), path.join(posts, 'ridge-cover.png'));
   await writeFile(path.join(posts, 'revised.md'),
-    `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
+    `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ncover: ./ridge-cover.png\ncoverAlt: " ${coverAlt} "\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
   const previewSite = 'https://preview.example.test';
   const layout = path.join(root, 'src/layouts/Layout.astro');
   const originalLayout = await readFile(layout, 'utf8');
@@ -220,6 +227,23 @@ a + b
   assert.match(single, /href="\/posts\/revised\/"/);
   assert.doesNotMatch(single, /aria-label="Post pagination"|No posts yet/);
   assert.doesNotMatch(await html('posts/revised/index.html'), /Table of contents|Related posts|비공개 글/);
+
+  const assertPostCover = async (head, expectedOrigin) => {
+    const image = new URL(sharingImage(head, coverAlt));
+    assert.equal(image.origin, expectedOrigin);
+    const asset = await readFile(path.join(dist, decodeURIComponent(image.pathname)));
+    const { width, height, format } = await imageMetadata(asset, image.href);
+    assert.deepEqual([width, height, format], [1600, 900, 'png'], 'the published image must be the PNG cover fixture');
+  };
+
+  await t.test('uses the --site host for sharing images without adding thumbnails', async () => {
+    const post = parse(await html('posts/revised/index.html'));
+    const home = parse(single);
+    await assertPostCover(querySelector(post, 'head'), previewSite);
+    assert.equal(sharingImage(querySelector(home, 'head'), '테스트 표지'), `${previewSite}/social-card.png?edition=2`);
+    assert.equal(querySelector(post, 'main img'), undefined);
+    assert.equal(querySelector(home, 'main img'), undefined);
+  });
 
   async function readSitemapDates(siteUrl) {
     const robots = await html('robots.txt');
@@ -263,6 +287,13 @@ a + b
     });
   });
 
+  await writeFile(path.join(root, 'src/pages/frontmatter.json.js'), `
+    import { getCollection } from 'astro:content';
+    export async function GET() {
+      const posts = await getCollection('posts');
+      return Response.json(Object.fromEntries(posts.map(({ id, data }) => [id, data])));
+    }
+  `);
   const almanacTitle = '이전 글 Almanac · ReadableStreamDefaultController.desiredSize 살펴보기';
   await writeFile(path.join(posts, 'old.md'),
     `---\ntitle: ${almanacTitle}\ndate: 2026-01-01\n---\n${'겨울\t관측  '.repeat(95)}Stream backpressure for literal \`<img src=x>\` & text.\n`);
@@ -278,6 +309,7 @@ title: 최신 글
 date: "2026-02-01"
 draft: false
 description: 최신 글 요약
+coverAlt: 표지 없이 쓴 설명
 tags: [" Markdown ", Astro, astro]
 categories: [" 개발 노트 ", Dev]
 updated: 2026-02-10
@@ -532,25 +564,20 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.deepEqual(querySelectorAll(head, 'title').map(textContent), [pageTitle], pathname);
       assert.equal(querySelector(head, 'meta[name="description"]')?.attributes.content, description, pathname);
       assert.deepEqual(querySelectorAll(head, 'link[rel="canonical"]').map((tag) => tag.attributes.href), [url], pathname);
-      const values = (key) => {
-        const attr = key.startsWith('twitter:') ? 'name' : 'property';
-        return querySelectorAll(head, `meta[${attr}="${key}"]`).map((tag) => tag.attributes.content);
-      };
       for (const [key, value] of Object.entries({
         'og:type': type === 'BlogPosting' ? 'article' : 'website',
         'og:url': url, 'og:title': pageTitle, 'og:description': description,
-        'og:site_name': '테스트 블로그', 'og:locale': 'ko_KR', 'og:image': image, 'og:image:alt': '테스트 표지',
+        'og:site_name': '테스트 블로그', 'og:locale': 'ko_KR',
         'twitter:card': 'summary_large_image', 'twitter:title': pageTitle, 'twitter:description': description,
-        'twitter:image': image, 'twitter:image:alt': '테스트 표지',
       })) {
-        assert.deepEqual(values(key), [value], `${pathname} ${key}`);
+        assert.deepEqual(metaValues(head, key), [value], `${pathname} ${key}`);
       }
       const data = structuredData(head);
       assert.equal(data['@context'], 'https://schema.org');
       assert.equal(data['@type'], type);
       assert.equal(data.url, url);
       assert.equal(data.description, description);
-      assert.equal(data.image, image);
+      assert.equal(sharingImage(head, '테스트 표지'), image, pathname);
       assert.equal(data.inLanguage, 'ko-KR');
       if (type === 'BlogPosting') {
         assert.equal(data.headline, title);
@@ -560,9 +587,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         assert.equal(data.dateModified, '2026-02-10');
         assert.deepEqual(data.keywords, ['Markdown', 'Astro', 'astro']);
         assert.deepEqual(data.articleSection, ['개발 노트', 'Dev']);
-        assert.deepEqual(values('article:published_time'), ['2026-02-01']);
-        assert.deepEqual(values('article:modified_time'), ['2026-02-10']);
-        assert.deepEqual(values('article:tag'), ['Markdown', 'Astro', 'astro']);
+        assert.deepEqual(metaValues(head, 'article:published_time'), ['2026-02-01']);
+        assert.deepEqual(metaValues(head, 'article:modified_time'), ['2026-02-10']);
+        assert.deepEqual(metaValues(head, 'article:tag'), ['Markdown', 'Astro', 'astro']);
       } else {
         assert.equal(data.name, type === 'WebSite' ? '테스트 블로그' : title);
         assert.equal(querySelectorAll(head, 'meta[property^="article:"]').length, 0);
@@ -582,6 +609,10 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     const response = await fetch(new URL(pathname + search, origin));
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /^image\/png\b/);
+  });
+
+  await t.test('publishes the cover when Markdown optimizes a separate copy of the same image', async () => {
+    await assertPostCover(querySelector(parse(await html('posts/revised/index.html')), 'head'), blogUrl);
   });
 
   await t.test('renders GFM and Markdown elements in a published post', async () => {
@@ -1431,6 +1462,11 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.throws(rebuild, /\bdate\b/);
   });
 
+  const assertInvalidFrontmatter = async (fields, error) => {
+    await writeFile(path.join(posts, 'invalid.md'), `---\ntitle: 검증용 글\ndate: 2026-01-01\n${fields}\n---\n`);
+    assert.throws(rebuild, error);
+  };
+
   for (const [field, value] of [
     ['tags', 'Astro'],
     ['tags', '[" Astro ", Astro]'],
@@ -1441,10 +1477,21 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     ['author', '"  "'],
     ['author', '[김하늘]'],
   ]) {
-    await t.test(`rejects ${field}: ${value}`, async () => {
-      await writeFile(path.join(posts, 'invalid.md'),
-        `---\ntitle: 검증용 글\ndate: 2026-01-01\n${field}: ${value}\n---\n`);
-      assert.throws(rebuild, new RegExp(`\\b${field}\\b`));
-    });
+    await t.test(`rejects ${field}: ${value}`, () =>
+      assertInvalidFrontmatter(`${field}: ${value}`, new RegExp(`\\b${field}\\b`)));
+  }
+
+  await cp(path.join(posts, 'snow-depth.svg'), path.join(posts, 'mislabeled.png'));
+  for (const [name, fields, error] of [
+    ['missing alt', 'cover: ./ridge-cover.png', /\bcoverAlt\b/],
+    ['blank alt', 'cover: ./ridge-cover.png\ncoverAlt: "  "', /\bcoverAlt\b/],
+    ['absolute path', 'cover: /src/content/posts/ridge-cover.png\ncoverAlt: 대시보드', /\bcover\b/],
+    ['an SVG file', 'cover: ./snow-depth.svg\ncoverAlt: 그래프', /\bcover\b/i],
+    ['SVG data in a PNG file', 'cover: ./mislabeled.png\ncoverAlt: 그래프', /cover.*svg/i],
+    ['remote URL', 'cover: https://example.test/card.png\ncoverAlt: 표지', /\bcover\b/],
+    ['a non-image in a draft', 'draft: true\ncover: ./revised.md\ncoverAlt: 표지', /\bcover\b/],
+    ['missing image', 'cover: ./missing-card.png\ncoverAlt: 없는 표지', /missing-card\.png/],
+  ]) {
+    await t.test(`rejects a post cover with ${name}`, () => assertInvalidFrontmatter(fields, error));
   }
 });

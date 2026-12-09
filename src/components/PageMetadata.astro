@@ -1,5 +1,7 @@
 ---
+import { getImage } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
+import { isCardImageFormat } from '../lib/social-image';
 import { site } from '../site';
 
 type Props =
@@ -23,7 +25,14 @@ const { post } = Astro.props;
 const { title, description = site.description, author = site.author } = post ?? Astro.props;
 const pageTitle = `${title} | ${site.name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
-const image = new URL(site.socialImage.path, Astro.site).href;
+if (post?.cover && !isCardImageFormat(post.cover.format)) {
+  throw new Error(`The cover for "${title}" contains unsupported ${post.cover.format} image data.`);
+}
+const socialImage = post?.cover ? {
+  path: (await getImage({ src: post.cover, format: post.cover.format, layout: 'none' })).src,
+  alt: post.coverAlt,
+} : site.socialImage;
+const image = new URL(socialImage.path, Astro.site).href;
 const ogLocale = toOpenGraphLocale(site.lang);
 const isHome = Astro.url.pathname === import.meta.env.BASE_URL;
 
@@ -63,7 +72,7 @@ const structuredData = {
 <meta property="og:site_name" content={site.name} />
 {ogLocale && <meta property="og:locale" content={ogLocale} />}
 <meta property="og:image" content={image} />
-<meta property="og:image:alt" content={site.socialImage.alt} />
+<meta property="og:image:alt" content={socialImage.alt} />
 {post && (
   <>
     <meta property="article:published_time" content={post.date} />
@@ -76,7 +85,7 @@ const structuredData = {
 <meta name="twitter:title" content={pageTitle} />
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={image} />
-<meta name="twitter:image:alt" content={site.socialImage.alt} />
+<meta name="twitter:image:alt" content={socialImage.alt} />
 
 <script
   type="application/ld+json"
