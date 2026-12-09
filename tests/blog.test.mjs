@@ -297,7 +297,8 @@ a + b
       return Response.json(Object.fromEntries(posts.map(({ id, data }) => [id, data])));
     }
   `);
-  const almanacTitle = 'Earlier Almanac entry · Exploring ReadableStreamDefaultController.desiredSize';
+  const hangulTitleTerm = '\uB77C\uB9C8\uBC14';
+  const almanacTitle = `Earlier Almanac entry · Exploring ReadableStreamDefaultController.desiredSize · ${hangulTitleTerm}`;
   await writeFile(path.join(posts, 'old.md'),
     `---\ntitle: ${almanacTitle}\ndate: 2026-01-01\n---\n${'Winter\tobservations  '.repeat(95)}Stream backpressure for literal \`<img src=x>\` & text.\n`);
   await cp(path.join(project, 'tests/fixtures/posts'), posts, { recursive: true });
@@ -1257,6 +1258,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
     for (const [term, expected] of [
       ['Midwinter', [['/posts/winter-note/', 'Midwinter notes']]],
       ['Almanac', [['/posts/old/', almanacTitle]]],
+      [hangulTitleTerm, [['/posts/old/', almanacTitle]]],
       ['revised', [['/posts/revised/', 'Recently revised post']]],
       ['Icicle', [['/posts/notes/recent/', 'Latest post']]],
       [hangulSample, [['/posts/notes/recent/', 'Latest post']]],
