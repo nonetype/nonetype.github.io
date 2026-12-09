@@ -548,11 +548,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.match(post, /<a\b[^>]*href="\/about\/"[^>]*>관측자 정보<\/a>/);
     assert.match(post, /<del>밀리미터<\/del>/);
     assert.match(post, /<code>depthCm<\/code>/);
-    const labels = querySelectorAll(parse(post), 'figcaption').map(textContent);
+    const labels = querySelectorAll(body, 'figcaption').map(textContent);
     assert.deepEqual(labels, ['js', 'plaintext', 'plaintext']);
-    const fence = post.match(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/);
-    assert.match(fence?.[1] ?? '', /<span\b[^>]*style="[^"]*color:[^"]+"[^>]*>const<\/span>/);
-    assert.equal(fence?.[1].replace(/<[^>]+>/g, '').trim(), observationCode);
+    assert.equal(textContent(querySelector(body, 'pre code')), observationCode);
   });
 
   await t.test('serves each Markdown post its own sibling image when filenames match', async () => {
@@ -742,6 +740,29 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(await picker(search).inputValue(), 'system');
       await search.emulateMedia({ colorScheme: 'dark' });
       assert.equal(await paperColor(search), dark);
+    });
+
+    await t.test('uses the selected site palette for Markdown code backgrounds and syntax tokens', async (t) => {
+      const view = await browser.newPage();
+      t.after(() => view.close());
+      await view.goto(new URL('posts/winter-note/', origin).href);
+      const picker = view.getByRole('combobox', { name: 'Theme' });
+      const pre = view.locator('pre').first();
+      const tokenColor = (text) => pre.getByText(text, { exact: true }).evaluate((el) => getComputedStyle(el).color);
+      const light = { background: 'rgb(255, 255, 255)', keyword: 'rgb(215, 58, 73)', string: 'rgb(3, 47, 98)' };
+      const dark = { background: 'rgb(36, 41, 46)', keyword: 'rgb(249, 117, 131)', string: 'rgb(158, 203, 255)' };
+      for (const [os, selection, expected] of [
+        ['light', 'system', light], ['dark', 'system', dark],
+        ['dark', 'light', light], ['light', 'dark', dark],
+      ]) {
+        await view.emulateMedia({ colorScheme: os });
+        if (await picker.inputValue() !== selection) await picker.selectOption(selection);
+        assert.deepEqual({
+          background: await pre.evaluate((el) => getComputedStyle(el).backgroundColor),
+          keyword: await tokenColor('const'),
+          string: await tokenColor("'north_ridge'"),
+        }, expected, `OS ${os}, site ${selection}`);
+      }
     });
 
     await t.test('follows system changes without JavaScript and switches when storage is blocked', async (t) => {
