@@ -10,7 +10,7 @@ The source for this post is `src/content/posts/welcome.md`. To publish your own
 post, create `my-note.md` in the same folder and add a `title` and a `date` to
 its frontmatter. After you build the site, you can read it at `/posts/my-note/`.
 
-## Code example
+## <span id="코드-예제">Code example</span>
 
 Add a language name such as `ts` after the opening backticks to turn on syntax
 highlighting.

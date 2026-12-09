@@ -5,11 +5,11 @@ description: "Research interests and profiles of Wonyoung Jung, a security resea
 
 I'm Wonyoung Jung, a security researcher. I go by nonetype online.
 
-## Research interests
+## <span id="연구-분야">Research interests</span>
 
 I'm interested in fuzzing, vulnerability analysis, and binary analysis.
 
-## Find me online
+## <span id="소셜-링크">Find me online</span>
 
 - [GitHub · nonetype](https://github.com/nonetype)
 - [Twitter/X · @nonetype_pwn](https://twitter.com/nonetype_pwn)

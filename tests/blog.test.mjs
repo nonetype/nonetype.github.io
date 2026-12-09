@@ -81,6 +81,8 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   `);
   await writeFile(path.join(posts, 'private.md'),
     '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다. 관측소 내부 기록입니다.\n');
+  const welcome = path.join(posts, 'welcome.md');
+  await cp(path.join(src, 'content/posts/welcome.md'), welcome);
   await t.test('declares English in the default page and feed metadata', async () => {
     rebuild();
     const document = parse(await html('index.html'));
@@ -90,6 +92,20 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     assert.equal(structuredData(head).inLanguage, 'en');
     assert.equal((await readFeed()).channel.language, 'en');
   });
+
+  await t.test('keeps shared section links on the translated pages', async () => {
+    for (const [file, fragments] of [
+      ['posts/welcome/index.html', [['코드-예제', 'code-example']]],
+      ['about/index.html', [['연구-분야', 'research-interests'], ['소셜-링크', 'find-me-online']]],
+    ]) {
+      const page = parse(await html(file));
+      for (const [previous, current] of fragments) {
+        const heading = querySelector(page, `h2[id="${current}"]`);
+        assert.ok(heading && querySelector(heading, `[id="${previous}"]`), `${file}#${previous}`);
+      }
+    }
+  });
+  await rm(welcome);
 
   for (const lang of ['x-blog', 'und']) {
     await configureSite({ lang, socialLinks: [] });
