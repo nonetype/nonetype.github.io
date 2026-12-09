@@ -164,6 +164,7 @@ export async function testAccessibility(t, browser, origin) {
     for (const [route, control, property, surface, minimum] of [
       ['', page.getByRole('main').getByRole('link', { name: '최신 글', exact: true }), 'color', 'body', 4.5],
       ['posts/notes/recent/', page.getByRole('article').getByRole('link', { name: 'Markdown', exact: true }), 'color', 'body', 4.5],
+      ['about/', page.getByRole('combobox', { name: 'Theme', exact: true }), 'borderBottomColor', 'body', 3],
       ['search/', page.getByRole('searchbox'), 'borderTopColor', 'body', 3],
       ['posts/winter-note/', page.getByRole('button', { name: 'Copy code' }).first(), 'borderTopColor', 'figcaption', 3],
     ]) {
