@@ -15,6 +15,7 @@ export default defineConfig({
   site: site.url,
   output: 'static',
   trailingSlash: 'always',
+  prerenderConflictBehavior: 'error',
   vite: {
     plugins: [{
       name: 'constellation-renderer-url',
