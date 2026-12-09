@@ -255,6 +255,33 @@ time, .label-index span, .pagination span {
   .archive-year h3 { margin-block-start: var(--space-xs); }
 }
 
+.post-index .site-header { border-block-end-color: transparent; }
+.post-index main > h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin: 0;
+  color: var(--muted);
+  font: 600 var(--font-size-meta)/var(--line-height-compact) var(--mono-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.post-index main > h1::after {
+  content: "";
+  flex: 1;
+  border-block-end: var(--border-width) solid var(--rule);
+}
+.post-index .post-list { border-block-start: 0; }
+.post-index .post-list > li {
+  padding-block: clamp(var(--space-lg), 3vw, var(--space-xl));
+}
+.post-index .post-summary-heading h2 {
+  font-size: clamp(1.55rem, 3vw, 2rem);
+  letter-spacing: -0.025em;
+  text-wrap: pretty;
+}
+.post-index .post-list p { max-inline-size: 54ch; margin-block-start: 0.4rem; }
+
 .post-reading > header {
   padding-block-end: var(--space-lg);
   border-block-end: var(--border-width) solid var(--rule);

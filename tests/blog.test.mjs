@@ -769,6 +769,19 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.ok(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth), 'the search term fits the summary');
     });
 
+    await t.test('emphasizes post titles on the home index and section titles on topic pages', async () => {
+      const headingSize = (level) => page.getByRole('main').getByRole('heading', { level }).first()
+        .evaluate((heading) => parseFloat(getComputedStyle(heading).fontSize));
+      for (const [route, titleFirst] of [
+        ['/', true], ['/2/', true], ['/tags/Markdown/', false], ['/categories/Dev/', false],
+      ]) {
+        await page.goto(new URL(route, origin).href);
+        const sectionSize = await headingSize(1);
+        const postSize = await headingSize(2);
+        assert.ok(titleFirst ? postSize > sectionSize : sectionSize > postSize, `heading hierarchy on ${route}`);
+      }
+    });
+
     await t.test('keeps a long post title readable with its publication date', async (t) => {
       const list = await browser.newPage({ viewport: { width: 320, height: 720 } });
       t.after(() => list.close());
