@@ -22,7 +22,6 @@ npm run dev
 
 ## Markdown으로 글 쓰기
 
-[src/content/posts/welcome.md](src/content/posts/welcome.md)를 복사하거나
 `src/content/posts/my-note.md`를 만드세요.
 
 ```markdown

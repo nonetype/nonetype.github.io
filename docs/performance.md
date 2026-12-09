@@ -160,7 +160,8 @@ hover 또는 실제 Tab 포커스를 250 ms 유지합니다. 시작은 마우스
 확인합니다. `load` 이벤트나 브라우저 자동화 호출 시간을 제목 표시 시간으로 쓰지 않습니다.
 
 `CHROME_BIN`을 로컬 Chromium 실행 파일로 지정한 뒤 저장소 루트에서 실행하세요.
-현재 소스에서 `welcome`과 `winter-note`만 넣은 fixture를 만든 뒤 두 벌로 복사합니다.
+두 빌드 모두 테스트 글 [welcome.md](../tests/fixtures/welcome.md)와
+[winter-note.md](../tests/fixtures/posts/winter-note.md)를 사용합니다.
 두 글은 Markdown 태그를 공유하므로 서로를 관련 글로 추천합니다. 원본은 바뀌지 않습니다.
 두 빌드에서 바꾸는 값은 `POST_LINK_PREFETCH`뿐입니다. 이후 사이트 변경으로 절댓값은 달라질 수 있습니다.
 
@@ -174,7 +175,7 @@ posts=src/content/posts
 mkdir "$work/before"
 tar --exclude="$posts" -cf - astro.config.mjs src public | tar -xf - -C "$work/before"
 cp -R tests/fixtures/posts "$work/before/$posts"
-cp "$posts/welcome.md" "$work/before/$posts/"
+cp tests/fixtures/welcome.md "$work/before/$posts/"
 awk 'NR == 2 { print "tags: [Markdown]" } { print }' tests/fixtures/posts/winter-note.md \
   > "$work/before/$posts/winter-note.md"
 cp -R "$work/before" "$work/after"

@@ -89,7 +89,7 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   await writeFile(path.join(posts, 'private.md'),
     '---\ntitle: Private post\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, Draft-only]\ncategories: [Development notes, Draft category]\ndraft: true\n---\nUnpublished draft. Internal observatory records.\n');
   const welcome = path.join(posts, 'welcome.md');
-  await cp(path.join(src, 'content/posts/welcome.md'), welcome);
+  await cp(path.join(project, 'tests/fixtures/welcome.md'), welcome);
 
   await t.test('rejects duplicate static URLs and builds once the collision is removed', async () => {
     const collision = path.join(root, 'src/pages/[collision].astro');
