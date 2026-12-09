@@ -733,7 +733,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const context = await browser.newContext({ colorScheme: 'light' });
       t.after(() => context.close());
       const home = await context.newPage();
-      const picker = (view) => view.getByRole('combobox', { name: 'Theme' });
+      const picker = (view) => view.getByRole('combobox', { name: 'Theme', exact: true });
       await home.goto(origin);
       assert.equal(await picker(home).count(), 0, 'the index has no settings controls');
       const about = await context.newPage();
@@ -748,7 +748,12 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         getComputedStyle(document.body).backgroundColor === expected, color);
       await picker(about).selectOption({ label: 'Light' });
       await waitForHomePalette(light);
-      await picker(about).selectOption({ label: 'Dark' });
+      await about.getByRole('contentinfo').getByRole('link').last().press('Tab');
+      assert.ok(await picker(about).evaluate((el) => el.matches(':focus-visible')));
+      await about.keyboard.press('Space');
+      await about.keyboard.press('End');
+      await about.keyboard.press('Enter');
+      assert.equal(await picker(about).inputValue(), 'dark');
       await waitForHomePalette(dark);
       await home.emulateMedia({ colorScheme: 'light' });
       assert.equal(await paperColor(home), dark);
@@ -861,6 +866,22 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
           const box = await control.boundingBox();
           assert.ok(box && box.width >= 44 && box.height >= 44, await control.textContent());
         }
+      }
+    });
+
+    await t.test('keeps the theme picker width stable with default and wider letter spacing', async (t) => {
+      const view = await browser.newPage();
+      t.after(() => view.close());
+      await view.goto(new URL('about/', origin).href);
+      const picker = view.getByRole('combobox', { name: 'Theme', exact: true });
+      for (const spacing of ['normal', '0.12em']) {
+        await view.addStyleTag({ content: `select { letter-spacing: ${spacing}; }` });
+        const widths = new Set();
+        for (const label of ['System', 'Light', 'Dark']) {
+          await picker.selectOption({ label });
+          widths.add((await picker.boundingBox()).width);
+        }
+        assert.equal(widths.size, 1, `picker widths at ${spacing} spacing: ${[...widths]}`);
       }
     });
 
