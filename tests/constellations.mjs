@@ -207,7 +207,11 @@ export async function testConstellations(t, browser, origin) {
     const density = 5;
     const page = await openPage(t, browser, post, (orion + 0.5) / constellations.length, 'dark', density);
     const svg = page.locator(chart);
-    await page.clock.fastForward(20_000);
+    // Let the renderer load between ticks instead of skipping straight to its deadline.
+    await t.waitFor(async () => {
+      await page.clock.fastForward(1000);
+      assert.equal(await svg.count(), 1);
+    }, { timeout: 5000 });
     const { clip, points, scale, formed, retained } = await svg.evaluate((svg, stars) => {
       const animations = svg.getAnimations({ subtree: true });
       const fade = animations.find((animation) => animation.effect.target === svg);
@@ -252,8 +256,21 @@ export async function testConstellations(t, browser, origin) {
     const page = await openPage(t, browser, post, 0.999);
     const svg = page.locator(chart);
     const picker = page.getByRole('combobox', { name: 'Theme' });
+    const setMotion = async (preference) => {
+      // The virtual clock does not deliver Chromium's media-query change events.
+      const received = await page.evaluateHandle((preference) => {
+        const state = { matches: false };
+        matchMedia(`(prefers-reduced-motion: ${preference})`).addEventListener('change', (event) => {
+          state.matches = event.matches;
+        }, { once: true });
+        return state;
+      }, preference);
+      await page.emulateMedia({ reducedMotion: preference });
+      await page.waitForFunction((state) => state.matches, received);
+      await received.dispose();
+    };
     const show = async () => {
-      // Chromium delivers media and resize events during rendering, outside Playwright's timer clock.
+      // Wait for layout before advancing the constellation's timer.
       await page.evaluate(() => new Promise((resolve) => {
         const layout = new ResizeObserver(() => { layout.disconnect(); resolve(); });
         layout.observe(document.documentElement);
@@ -280,9 +297,9 @@ export async function testConstellations(t, browser, origin) {
     await stayOff();
     await picker.selectOption('dark');
     await show();
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await setMotion('reduce');
     await stayOff();
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await setMotion('no-preference');
     await show();
     await page.setViewportSize({ width: 390, height: 820 });
     await stayOff();

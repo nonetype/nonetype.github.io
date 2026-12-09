@@ -4,6 +4,7 @@ import { appendFile, cp, glob, mkdir, mkdtemp, readFile, rm, writeFile } from 'n
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { preview } from 'astro';
 import { imageMetadata } from 'astro/assets/utils';
 import astro from 'astro/package.json' with { type: 'json' };
@@ -85,6 +86,11 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   const feedHref = (document) =>
     querySelector(document, 'head link[rel="alternate"][type="application/rss+xml"]')?.attributes.href;
   const rebuild = (...args) => execFileSync(process.execPath, [cli, 'build', ...args], { cwd: root, stdio: 'pipe' });
+  const assertBuildFails = (diagnostic) => assert.throws(rebuild, ({ status, stderr }) => {
+    assert.ok(Number.isInteger(status) && status !== 0, `Expected a nonzero exit code, got ${status}`);
+    assert.match(stripVTControlCharacters(stderr.toString()), diagnostic);
+    return true;
+  });
 
   await writeFile(path.join(posts, 'private.md'),
     '---\ntitle: Private post\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, Draft-only]\ncategories: [Development notes, Draft category]\ndraft: true\n---\nUnpublished draft. Internal observatory records.\n');
@@ -101,11 +107,7 @@ export function getStaticPaths() {
 ---
 <p>Duplicate About route</p>
 `);
-      assert.throws(rebuild, ({ status, stderr }) => {
-        assert.ok(Number.isInteger(status) && status !== 0, `Expected a nonzero exit code, got ${status}`);
-        assert.match(stderr.toString(), /\[PrerenderRouteConflict\].*\/about\b/);
-        return true;
-      });
+      assertBuildFails(/\[PrerenderRouteConflict\].*\/about\b/);
     } finally {
       await rm(collision, { force: true });
     }
@@ -1525,12 +1527,12 @@ ${'Snow trail '.repeat(100).trimEnd()}
 
   await t.test('rejects an invalid publication date', async () => {
     await writeFile(path.join(posts, 'invalid.md'), '---\ntitle: Invalid date\ndate: nope\n---\n');
-    assert.throws(rebuild, /\bdate\b/);
+    assertBuildFails(/\bdate\b/);
   });
 
   const assertInvalidFrontmatter = async (fields, error) => {
     await writeFile(path.join(posts, 'invalid.md'), `---\ntitle: Validation post\ndate: 2026-01-01\n${fields}\n---\n`);
-    assert.throws(rebuild, error);
+    assertBuildFails(error);
   };
 
   for (const [field, value] of [
