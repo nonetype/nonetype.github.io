@@ -16,6 +16,7 @@ export default defineConfig({
   prefetch: site.postLinkPrefetch !== undefined,
   output: 'static',
   trailingSlash: 'always',
+  prerenderConflictBehavior: 'error',
   vite: {
     plugins: [{
       name: 'constellation-renderer-url',

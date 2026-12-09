@@ -83,6 +83,28 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다. 관측소 내부 기록입니다.\n');
   const welcome = path.join(posts, 'welcome.md');
   await cp(path.join(src, 'content/posts/welcome.md'), welcome);
+
+  await t.test('rejects duplicate static URLs and builds once the collision is removed', async () => {
+    const collision = path.join(root, 'src/pages/[collision].astro');
+    try {
+      await writeFile(collision, `---
+export function getStaticPaths() {
+  return [{ params: { collision: 'about' } }];
+}
+---
+<p>Duplicate About route</p>
+`);
+      assert.throws(rebuild, ({ status, stderr }) => {
+        assert.ok(Number.isInteger(status) && status !== 0, `Expected a nonzero exit code, got ${status}`);
+        assert.match(stderr.toString(), /\[PrerenderRouteConflict\].*\/about\b/);
+        return true;
+      });
+    } finally {
+      await rm(collision, { force: true });
+    }
+    rebuild();
+  });
+
   await t.test('declares English in the default page and feed metadata', async () => {
     rebuild();
     const document = parse(await html('index.html'));
@@ -539,11 +561,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.match(post, /<a\b[^>]*href="\/about\/"[^>]*>관측자 정보<\/a>/);
     assert.match(post, /<del>밀리미터<\/del>/);
     assert.match(post, /<code>depthCm<\/code>/);
-    const labels = querySelectorAll(parse(post), 'figcaption').map(textContent);
+    const labels = querySelectorAll(body, 'figcaption').map(textContent);
     assert.deepEqual(labels, ['js', 'plaintext', 'plaintext']);
-    const fence = post.match(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/);
-    assert.match(fence?.[1] ?? '', /<span\b[^>]*style="[^"]*color:[^"]+"[^>]*>const<\/span>/);
-    assert.equal(fence?.[1].replace(/<[^>]+>/g, '').trim(), observationCode);
+    assert.equal(textContent(querySelector(body, 'pre code')), observationCode);
   });
 
   await t.test('serves each Markdown post its own sibling image when filenames match', async () => {
@@ -640,6 +660,29 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(await picker(search).inputValue(), 'system');
       await search.emulateMedia({ colorScheme: 'dark' });
       assert.equal(await paperColor(search), dark);
+    });
+
+    await t.test('uses the selected site palette for Markdown code backgrounds and syntax tokens', async (t) => {
+      const view = await browser.newPage();
+      t.after(() => view.close());
+      await view.goto(new URL('posts/winter-note/', origin).href);
+      const picker = view.getByRole('combobox', { name: 'Theme' });
+      const pre = view.locator('pre').first();
+      const tokenColor = (text) => pre.getByText(text, { exact: true }).evaluate((el) => getComputedStyle(el).color);
+      const light = { background: 'rgb(255, 255, 255)', keyword: 'rgb(215, 58, 73)', string: 'rgb(3, 47, 98)' };
+      const dark = { background: 'rgb(36, 41, 46)', keyword: 'rgb(249, 117, 131)', string: 'rgb(158, 203, 255)' };
+      for (const [os, selection, expected] of [
+        ['light', 'system', light], ['dark', 'system', dark],
+        ['dark', 'light', light], ['light', 'dark', dark],
+      ]) {
+        await view.emulateMedia({ colorScheme: os });
+        if (await picker.inputValue() !== selection) await picker.selectOption(selection);
+        assert.deepEqual({
+          background: await pre.evaluate((el) => getComputedStyle(el).backgroundColor),
+          keyword: await tokenColor('const'),
+          string: await tokenColor("'north_ridge'"),
+        }, expected, `OS ${os}, site ${selection}`);
+      }
     });
 
     await t.test('follows system changes without JavaScript and switches when storage is blocked', async (t) => {
