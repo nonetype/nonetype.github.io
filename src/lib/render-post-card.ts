@@ -83,7 +83,7 @@ async function fitText(value: string, box: TextBox): Promise<TextImage | undefin
     if (!full || fits(full)) return full;
   }
 
-  // Keep the font size fixed. Search measured prefixes instead of clipping glyphs or shrinking type.
+  // Keep long text legible at the original font size.
   const segments = Array.from(GRAPHEMES.segment(plain.slice(0, TEXT_LIMIT).toWellFormed()),
     ({ segment }) => segment);
   if (plain.length > TEXT_LIMIT) segments.pop(); // The last grapheme may be incomplete.

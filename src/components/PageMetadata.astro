@@ -25,7 +25,7 @@ function toOpenGraphLocale(lang: string): string | undefined {
 async function sharingImage(entry?: CollectionEntry<'posts'>) {
   if (!entry) return site.socialImage;
   const { cover, coverAlt, title } = entry.data;
-  if (!cover) return generatedPostCard(entry).image;
+  if (!cover) return (await generatedPostCard(entry)).image;
   if (!isCardImageFormat(cover.format)) {
     throw new Error(`The cover for "${title}" contains unsupported ${cover.format} image data.`);
   }

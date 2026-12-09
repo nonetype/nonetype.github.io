@@ -141,7 +141,7 @@ export function getStaticPaths() {
       }
     }
   });
-  await t.test('regenerates the PNG and its URL when the visible card summary changes', async () => {
+  await t.test('updates the share URL when the rendered PNG changes', async () => {
     const host = 'https://cards.example.test';
     const title = 'Markdown with \uD55C\uAE00';
     const buildCard = async (description, paragraph) => {
@@ -159,13 +159,33 @@ export function getStaticPaths() {
       assert.deepEqual([width, height, format], [1200, 630, 'png']);
       return { url: url.href, pixels: await sharp(png).raw().toBuffer() };
     };
-    const extracted = await buildCard(undefined, 'First &amp; **second**, [typed](/about/) `<T>`.');
+    const extracted = await buildCard(undefined, 'First &amp;<BR />**second**, [typed](/about/)<br>`<T>`.');
     const explicit = await buildCard('First & second, typed <T>.', 'A different paragraph.');
     assert.equal(extracted.url, explicit.url);
     assert.ok(extracted.pixels.equals(explicit.pixels), 'the first prose paragraph supplies the same plain text as description');
     const edited = await buildCard(undefined, 'A different paragraph.');
     assert.notEqual(edited.url, explicit.url);
     assert.ok(!edited.pixels.equals(explicit.pixels), 'changing the visible summary changes the image itself');
+
+    const renderer = path.join(root, 'src/lib/render-post-card.ts');
+    const original = await readFile(renderer, 'utf8');
+    const duplicate = path.join(posts, 'same-card.md');
+    try {
+      await cp(welcome, duplicate);
+      await writeFile(renderer, `import sharp from 'sharp';
+export function renderPostCard() {
+  return sharp({ create: { width: 1200, height: 630, channels: 3, background: 'navy' } }).png().toBuffer();
+}
+`);
+      const restyled = await buildCard(undefined, 'A different paragraph.');
+      assert.ok(!restyled.pixels.equals(edited.pixels));
+      assert.notEqual(restyled.url, edited.url, 'a design-only edit must invalidate cached previews');
+      const head = querySelector(parse(await html('posts/same-card/index.html')), 'head');
+      assert.equal(sharingImage(head, `${title} | ${site.name}`), restyled.url);
+    } finally {
+      await writeFile(renderer, original);
+      await rm(duplicate, { force: true });
+    }
   });
   await rm(welcome);
 
