@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <meta charset="utf-8">
-<title>좁은 본문의 표 레이아웃 검사</title>
+<title>Table layout check in a narrow content area</title>
 <link rel="stylesheet" href="../../src/styles/theme.css">
 
 <main class="prose" style="width: 280px">
@@ -10,27 +10,37 @@
     <tbody><tr><td>山頂</td><td>前日の記録と比較するため観測担当者は積雪が尾根から谷まで続いている区間で雪面を踏まないように登山道の端から深さを測定しました。</td></tr></tbody>
   </table>
   <table id="wide">
-    <thead><tr><th>관측소</th><th>파일</th></tr></thead>
-    <tbody><tr><td>능선</td><td>north_ridge_snow_depth_observations_20250228.csv</td></tr></tbody>
+    <thead><tr><th>Station</th><th>File</th></tr></thead>
+    <tbody><tr><td>Ridge</td><td>north_ridge_snow_depth_observations_20250228.csv</td></tr></tbody>
   </table>
 </main>
-<output id="result">검사 중</output>
+<output id="result">Checking…</output>
 
 <script>
   const notes = document.querySelector('#notes');
   const wide = document.querySelector('#wide');
-  const heading = new Range();
-  heading.selectNodeContents(wide.querySelector('th'));
   const failures = [];
-  if (notes.scrollWidth > notes.clientWidth) failures.push('일본어 문장이 줄바꿈되지 않음');
+  if (notes.scrollWidth > notes.clientWidth) failures.push('Japanese text does not wrap');
   for (const cell of notes.tHead.rows[0].cells) {
     if (!getComputedStyle(cell).textAlign.endsWith(cell.getAttribute('align'))) {
-      failures.push('표 제목의 명시적 정렬이 무시됨');
+      failures.push('Table header ignores its explicit alignment');
     }
   }
-  if (heading.getClientRects().length !== 1) failures.push('한글 열 제목이 낱글자로 끊김');
+  const header = wide.querySelector('th');
+  const label = header.textContent;
+  const sample = document.createElement('span');
+  sample.style.cssText = 'display: block; inline-size: 1em';
+  sample.textContent = String.fromCodePoint(0xAC00).repeat(3);
+  header.lang = 'ko';
+  header.replaceChildren(sample);
+  const heading = new Range();
+  heading.selectNodeContents(sample);
+  if (heading.getClientRects().length !== 1) failures.push('Korean column heading breaks within a word');
+  header.textContent = label;
+  header.removeAttribute('lang');
+
   wide.scrollLeft = wide.scrollWidth;
-  if (!wide.scrollLeft) failures.push('긴 파일명이 있는 표를 스크롤할 수 없음');
+  if (!wide.scrollLeft) failures.push('Table with a long filename cannot scroll horizontally');
   wide.scrollLeft = 0;
   document.querySelector('#result').textContent = failures.join('; ') || 'PASS';
 </script>

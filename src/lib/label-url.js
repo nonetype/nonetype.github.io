@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
  * @param {string} label
  */
 export function labelSegment(label) {
-  if (/^[A-Za-z0-9가-힣 _+-]+$/u.test(label)) {
+  if (/^[A-Za-z0-9\uAC00-\uD7A3 _+-]+$/u.test(label)) {
     const capitals = [...label.matchAll(/[A-Z]/g)].map((match) => match.index);
     const titleCase = capitals.length === 1 && capitals[0] === 0;
     const segment = titleCase || !/[A-Za-z]/.test(label) ? label : `${label}~${capitals.join('-')}`;
