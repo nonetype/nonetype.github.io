@@ -1,6 +1,8 @@
 <constellation-background aria-hidden="true"></constellation-background>
 
 <script>
+  import rendererUrl from 'virtual:constellation-renderer-url';
+
   interface Gutter {
     left: number;
     width: number;
@@ -19,7 +21,28 @@
     y: number;
   }
 
-  type Cycle = { timer: number } | { loading: true } | Display;
+  type Wait = { timer: number };
+  type Cycle = Wait | Display;
+  type Renderer = typeof import('../lib/constellation-animation');
+  type Ready = Pick<Renderer, 'createChart'> & { loadedAt: number };
+
+  const MIN_WAIT = 5_000;
+  const MAX_WAIT = 20_000;
+  let warmup: Promise<Ready | undefined> | undefined;
+  let attempt = 0;
+
+  function loadRenderer() {
+    if (!warmup) {
+      const url = new URL(rendererUrl, document.baseURI);
+      // Browsers can cache failed module imports for the lifetime of the page.
+      if (attempt) url.searchParams.set('retry', String(attempt));
+      attempt++;
+      warmup = import(/* @vite-ignore */ url.href)
+        .then(({ createChart }: Renderer) => ({ createChart, loadedAt: performance.now() }))
+        .catch(() => { warmup = undefined; return undefined; });
+    }
+    return warmup;
+  }
 
   const GUTTER_PADDING = 20;
   const MIN_SIZE = 96;
@@ -78,6 +101,7 @@
       document.addEventListener('visibilitychange', this.refresh, { signal });
       window.addEventListener('load', this.refresh, { signal, once: true });
       window.addEventListener('resize', this.refresh, { signal });
+      window.addEventListener('online', this.refresh, { signal });
       window.addEventListener('pagehide', (event) => {
         this.pageShown = false;
         if (event.persisted) this.stop();
@@ -120,24 +144,33 @@
       if (!space) {
         this.stop();
       } else if (!this.cycle) {
-        this.cycle = { timer: window.setTimeout(() => this.reveal(), 5_000 + Math.random() * 15_000) };
+        const wait: Wait = { timer: 0 };
+        this.cycle = wait;
+        const deadline = performance.now() + MAX_WAIT;
+        const ready = this.prepare(wait);
+        wait.timer = window.setTimeout(() => this.reveal(wait, ready, deadline),
+          MIN_WAIT + Math.random() * (MAX_WAIT - MIN_WAIT));
       } else if ('svg' in this.cycle) {
         positionChart(this.cycle, space);
       }
     };
 
-    private async reveal() {
-      if (!this.eligibleSpace()) {
-        this.stop();
-        return;
-      }
-      const pending: Cycle = { loading: true };
-      this.cycle = pending;
-      const renderer = await import('../lib/constellation-animation').catch(() => undefined);
-      if (this.cycle !== pending) return;
+    private async prepare(wait: Wait) {
+      const first = await loadRenderer();
+      if (first || this.cycle !== wait || !this.eligibleSpace()) return first;
+      const retry = await loadRenderer();
+      if (!retry && this.cycle === wait) this.stop();
+      return retry;
+    }
+
+    private async reveal(wait: Wait, ready: Promise<Ready | undefined>, deadline: number) {
+      const renderer = await ready;
+      if (this.cycle !== wait) return;
       const space = this.eligibleSpace();
-      if (!renderer || !space) {
+      if (!renderer || !space || renderer.loadedAt > deadline) {
         this.stop();
+        // Don't flash a missed slot when an unusually slow connection comes back.
+        if (renderer && space) this.refresh();
         return;
       }
       const display = {

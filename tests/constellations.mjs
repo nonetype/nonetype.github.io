@@ -54,6 +54,10 @@ function sampleDrawing(svg) {
     return { stars: stars.map(light), lines: edges.map(drawnLength) };
   });
   const inverse = svg.getScreenCTM().inverse();
+  const endpoints = edges.map((edge) => [0, edge.getTotalLength()].map((distance) => {
+    const point = edge.getPointAtLength(distance).matrixTransform(edge.getScreenCTM()).matrixTransform(inverse);
+    return [point.x, point.y];
+  }));
   const lights = stars.map((core, i) => {
     const values = frames.map((frame) => frame.stars[i]);
     const peak = Math.max(...values);
@@ -74,7 +78,7 @@ function sampleDrawing(svg) {
   seek(fadeTiming.delay + fadeTiming.duration / 2);
   const fading = Number(getComputedStyle(svg).opacity);
   fade.finish();
-  return { lights, lines: frames.map((frame) => frame.lines), frameMs: complete / (frames.length - 1), heldFrames, holdTime, fading };
+  return { lights, endpoints, lines: frames.map((frame) => frame.lines), frameMs: complete / (frames.length - 1), heldFrames, holdTime, fading };
 }
 
 async function sampleStarlight({ png, points, scale }) {
@@ -137,7 +141,7 @@ export async function testConstellations(t, browser, origin) {
     await page.setViewportSize({ width: 1472, height: wide.height });
     await t.waitFor(async () => assert.ok(await displayed.evaluate(fitsGutter), 'the same chart still fits'));
 
-    const { lights, lines, frameMs, heldFrames, holdTime, fading } = await svg.evaluate(sampleDrawing);
+    const { lights, endpoints, lines, frameMs, heldFrames, holdTime, fading } = await svg.evaluate(sampleDrawing);
     const { stars } = constellations[0];
     assert.equal(lights.length, stars.length);
     const [lead, ...companions] = lights.toSorted((a, b) => a.onset - b.onset);
@@ -152,13 +156,14 @@ export async function testConstellations(t, browser, origin) {
     assert.ok(companions.every((star) => star.peak <= lead.peak * 0.8), 'only the lead has a strong glint');
     assert.ok(lights.every((star) => star.peak > star.settled && star.settled > 0));
     assert.ok(new Set(lights.map((star) => star.settled)).size > 1, 'the resting light preserves magnitude differences');
-    const spans = stars.flatMap(([x, y, , links]) => links.map((j) => Math.hypot(stars[j][0] - x, stars[j][1] - y)));
-    assert.equal(lines[0].length, spans.length);
+    const starAt = ([x, y]) => stars.findIndex((star) => Math.hypot(star[0] - x, star[1] - y) < 0.01);
+    const pair = (a, b) => [Math.min(a, b), Math.max(a, b)].join(':');
+    const links = stars.flatMap((star, i) => star[3].map((j) => pair(i, j)));
+    assert.deepEqual(endpoints.map(([a, b]) => pair(starAt(a), starAt(b))).sort(), links.sort(),
+      'both ends of every finished line touch the intended catalog stars');
     assert.ok(lines[companions[0].onset - 1].every((length) => length < 0.01), 'no line leads to an unlit star');
-    spans.forEach((span, i) => {
-      assert.ok(lines.some((frame) => frame[i] > 0.1 && frame[i] < span - 0.1), 'each line grows');
-      assert.ok(Math.abs(lines.at(-1)[i] - span) < 0.01, 'the finished line spans its two stars');
-    });
+    assert.ok(lines.at(-1).every((span, i) => lines.some((frame) => frame[i] > 0.1 && frame[i] < span - 0.1)),
+      'each line grows towards its destination');
     const [formed] = heldFrames;
     assert.ok(holdTime >= 15_000 && holdTime <= 30_000 && formed.chart.opacity === 1);
     assert.ok(formed.lines.every((line) => line.opacity > 0), 'formed lines are visible and complete');
@@ -298,6 +303,58 @@ export async function testConstellations(t, browser, origin) {
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
     });
     await stayOff();
+  });
+
+  await t.test('warms the renderer during the wait and recovers from a failed first request', async (t) => {
+    const page = await openPost(t, browser, origin, 0.999, 'light');
+    const svg = page.locator(chart);
+    let attempts = 0;
+    let retry;
+    await page.route(/\.js(?:\?|$)/, async (route) => {
+      if (++attempts === 1) await route.abort();
+      else retry = route;
+    });
+    await page.getByRole('combobox', { name: '화면 테마' }).selectOption('dark');
+    await t.waitFor(() => assert.ok(retry), { timeout: 2000 });
+    await page.clock.fastForward(15_000);
+    await retry.continue();
+    await (await retry.request().response()).finished();
+    assert.equal(await svg.count(), 0, 'downloading does not start the animation early');
+    await page.clock.fastForward(5000);
+    await svg.waitFor();
+    assert.equal(attempts, 2, 'a transient failure needs only one retry');
+  });
+
+  await t.test('stops repeated failures and starts a new wait on reconnect', async (t) => {
+    const page = await openPost(t, browser, origin, 0, 'light');
+    const svg = page.locator(chart);
+    let failures = 0;
+    await page.route(/\.js(?:\?|$)/, async (route) => { await route.abort(); failures++; }, { times: 2 });
+    await page.getByRole('combobox', { name: '화면 테마' }).selectOption('dark');
+    await t.waitFor(() => assert.equal(failures, 2));
+    await page.clock.fastForward(30_000);
+    assert.equal(await svg.count(), 0, 'do not keep retrying a broken asset');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.clock.fastForward(4000);
+    assert.equal(await svg.count(), 0);
+    await page.clock.fastForward(1500);
+    await svg.waitFor();
+  });
+
+  await t.test('a renderer that misses the whole window starts a fresh wait', async (t) => {
+    const page = await openPost(t, browser, origin, 0, 'light');
+    const svg = page.locator(chart);
+    let slow;
+    await page.route('**/*.js', (route) => { slow = route; }, { times: 1 });
+    await page.getByRole('combobox', { name: '화면 테마' }).selectOption('dark');
+    await page.clock.fastForward(23_000);
+    await t.waitFor(() => assert.ok(slow));
+    await slow.continue();
+    await (await slow.request().response()).finished();
+    await page.clock.fastForward(4000);
+    assert.equal(await svg.count(), 0, 'an overdue chart should not flash on arrival');
+    await page.clock.fastForward(1500);
+    await svg.waitFor();
   });
 
   await t.test('defers drawing styles and ignores downloads from a previous wait', async (t) => {
