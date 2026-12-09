@@ -15,6 +15,7 @@ export default defineConfig({
   site: site.url,
   output: 'static',
   trailingSlash: 'always',
+  prerenderConflictBehavior: 'error',
   image: {
     layout: 'constrained',
     breakpoints: [360, 480, 640, 750, 828, 1080, 1280, 1668, 2048, 2560],
