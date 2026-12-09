@@ -4,7 +4,6 @@ date: "2026-12-09"
 description: "TurboFan's fast for-in path applied a Number wrapper's enum cache to a primitive number, turning a property load into a read from an attacker-chosen address inside the V8 heap cage. Root cause, exploit primitive, and fix."
 tags: [Chrome, V8]
 categories: [Findings]
-draft: true
 ---
 
 > LLM helped me draft this post, and I rewrote it to sound like me. Go easy on anything that still reads strange.
