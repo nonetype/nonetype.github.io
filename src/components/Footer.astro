@@ -1,5 +1,11 @@
 ---
 import { site } from '../site';
+
+const themeOptions = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 ---
 
 <footer class="site-footer">
@@ -14,10 +20,14 @@ import { site } from '../site';
   )}
   <label class="theme-picker" hidden>
     Theme
-    <select autocomplete="off">
-      <option value="system">System</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
+    <span class="theme-select">
+      <select autocomplete="off">
+        <button type="button">
+          {themeOptions.map(({ label }) => <span class="theme-select-measure" aria-hidden="true">{label}</span>)}
+          <selectedcontent></selectedcontent>
+        </button>
+        {themeOptions.map(({ value, label }) => <option value={value}>{label}</option>)}
+      </select>
+    </span>
   </label>
 </footer>
