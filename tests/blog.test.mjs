@@ -83,6 +83,28 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
     '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다. 관측소 내부 기록입니다.\n');
   const welcome = path.join(posts, 'welcome.md');
   await cp(path.join(src, 'content/posts/welcome.md'), welcome);
+
+  await t.test('rejects duplicate static URLs and builds once the collision is removed', async () => {
+    const collision = path.join(root, 'src/pages/[collision].astro');
+    try {
+      await writeFile(collision, `---
+export function getStaticPaths() {
+  return [{ params: { collision: 'about' } }];
+}
+---
+<p>Duplicate About route</p>
+`);
+      assert.throws(rebuild, ({ status, stderr }) => {
+        assert.ok(Number.isInteger(status) && status !== 0, `Expected a nonzero exit code, got ${status}`);
+        assert.match(stderr.toString(), /\[PrerenderRouteConflict\].*\/about\b/);
+        return true;
+      });
+    } finally {
+      await rm(collision, { force: true });
+    }
+    rebuild();
+  });
+
   await t.test('declares English in the default page and feed metadata', async () => {
     rebuild();
     const document = parse(await html('index.html'));
