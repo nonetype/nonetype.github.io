@@ -185,7 +185,9 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 글에는 작성자와 발행일이 포함되며, `updated`를 적은 글에만 수정일이 나옵니다.
 
 `npm run build`는 공개 페이지의 사이트맵과 `/sitemap-index.xml` 색인을 만듭니다.
-`/robots.txt`는 모든 크롤러의 접근을 허용하고 이 색인의 절대 URL을 알려 줍니다.
+각 페이지의 `<head>`와 `/robots.txt`는 이 색인의 절대 URL을 안내합니다.
+`/robots.txt`는 모든 크롤러의 접근을 허용합니다.
+사이트맵은 `updated`를 적은 공개 글에만 그 날짜를 `lastmod`로 기록합니다.
 
 첫 목록 페이지는 `/`, 두 번째 페이지는 `/2/`입니다. 페이지 분할은 Astro의
 [`paginate()`][paginate]가 담당합니다.
