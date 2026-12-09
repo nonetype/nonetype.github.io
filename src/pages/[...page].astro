@@ -11,11 +11,12 @@ export const getStaticPaths = (async ({ paginate }) =>
 ) satisfies GetStaticPaths;
 
 const { page } = Astro.props;
-const title = page.currentPage === 1 ? 'Posts' : `Posts · Page ${page.currentPage}`;
+const isHome = page.currentPage === 1;
+const metadata = isHome ? site.homeMetadata : { title: `Posts · Page ${page.currentPage}` };
 ---
 
-<Layout title={title} postIndex>
+<Layout {...metadata} postIndex>
   <h1>Posts</h1>
-  <PostList posts={page.data} prefetch={page.currentPage === 1 ? site.postLinkPrefetch : undefined} />
+  <PostList posts={page.data} prefetch={isHome ? site.postLinkPrefetch : undefined} />
   <Pagination page={page} />
 </Layout>

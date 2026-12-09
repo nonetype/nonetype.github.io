@@ -140,7 +140,12 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 ![터미널에 표시된 nonetype 이름과 밑줄 커서](/social-card.png)
 ```
 
-글을 공유할 때 쓸 표지 파일을 글 옆에 두세요. 예를 들어 [대시보드 이미지](tests/fixtures/posts/image.png)를
+공개 글에 표지가 없으면 빌드할 때 1200×630 PNG 공유 카드를 자동으로 만듭니다. 카드에는 글 제목,
+요약, 카테고리·태그, 발행일이 나옵니다. 요약은 `description`을 우선하며, 없으면 Markdown 본문의
+첫 일반 문단을 사용합니다. 둘 다 없으면 요약을 생략합니다. 카드에 쓰는 내용이 바뀌면 이미지 주소도
+바뀝니다. 초안의 카드는 생성하지 않습니다.
+
+자동 카드 대신 직접 고른 표지를 쓰려면 글 옆에 파일을 두세요. 예를 들어 [대시보드 이미지](tests/fixtures/posts/image.png)를
 `image.png`로 복사한 뒤 글의 frontmatter에 다음 두 줄을 추가하세요.
 `cover`에는 Markdown 파일 기준 상대 경로를 적으세요. 공유 표지에는 PNG, JPEG, WebP, GIF를 쓸 수 있습니다.
 SVG는 본문에 쓸 수 있지만 공유 표지로는 쓸 수 없습니다. 표지를 지정하고 `coverAlt`를 생략하거나 공백만 적으면 빌드가 실패합니다.
@@ -150,7 +155,7 @@ cover: ./image.png
 coverAlt: "파란색과 흰색 막대로 적설량을 비교한 대시보드"
 ```
 
-표지는 본문이나 홈 목록에 표시되지 않습니다. `cover`를 생략한 글과 일반 페이지는
+공유 카드는 본문이나 홈 목록에 표시되지 않습니다. 홈과 About 등 글이 아닌 페이지는
 [src/site.ts](src/site.ts)의 `socialImage`를 사용합니다. `socialImage.path`에는
 `/social-card.png` 같은 공개 경로나 HTTPS 주소를, `socialImage.alt`에는 이미지 설명을 적으세요.
 
@@ -171,6 +176,7 @@ coverAlt: "파란색과 흰색 막대로 적설량을 비교한 대시보드"
 | --- | --- |
 | `name` | 사이트 머리글과 페이지 제목에 표시할 이름 |
 | `description` | RSS 피드 설명과 페이지의 기본 메타 설명 |
+| `homeMetadata` | 홈(`/`)의 브라우저 탭과 공유 카드에 쓸 `title`, 검색과 공유 카드에 쓸 `description` |
 | `lang` | HTML 문서의 언어 태그. `ko`는 Open Graph에서 `ko_KR`로 표시합니다. 언어와 지역을 정할 수 없으면 `og:locale`은 생략합니다. |
 | `url` | `https://`를 포함한 배포 주소. Astro가 각 페이지의 대표 URL(`canonical`)을 만들 때 사용합니다. |
 | `author` | 페이지 메타데이터에 쓸 기본 작성자 이름 |

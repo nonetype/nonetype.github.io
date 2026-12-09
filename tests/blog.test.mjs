@@ -9,6 +9,7 @@ import { imageMetadata } from 'astro/assets/utils';
 import astro from 'astro/package.json' with { type: 'json' };
 import { XMLParser } from 'fast-xml-parser';
 import { chromium } from 'playwright-core';
+import sharp from 'sharp';
 import { parse } from 'ultrahtml';
 import { querySelector, querySelectorAll } from 'ultrahtml/selector';
 import { constellations } from '../src/lib/constellations.ts';
@@ -138,6 +139,32 @@ export function getStaticPaths() {
       }
     }
   });
+  await t.test('regenerates the PNG and its URL when the visible card summary changes', async () => {
+    const host = 'https://cards.example.test';
+    const title = '한글과 Markdown';
+    const buildCard = async (description, paragraph) => {
+      const fields = description ? `description: ${JSON.stringify(description)}\n` : '';
+      await writeFile(welcome, `---\ntitle: ${title}\ndate: "2026-01-01"\n${fields}---\n` +
+        `# Heading\n\n> Quotation\n\n- List item\n\n![Diagram](/social-card.png)\n\n~~~txt\ncode block\n~~~\n\n${paragraph}\n`);
+      rebuild('--site', host);
+      const head = querySelector(parse(await html('posts/welcome/index.html')), 'head');
+      const url = new URL(sharingImage(head, `${title} | ${site.name}`));
+      assert.equal(url.origin, host);
+      const file = url.pathname.slice(1);
+      assert.deepEqual(await Array.fromAsync(glob('share-cards/*.png', { cwd: dist })), [file]);
+      const png = await readFile(path.join(dist, file));
+      const { width, height, format } = await imageMetadata(png, url.href);
+      assert.deepEqual([width, height, format], [1200, 630, 'png']);
+      return { url: url.href, pixels: await sharp(png).raw().toBuffer() };
+    };
+    const extracted = await buildCard(undefined, 'First &amp; **second**, [typed](/about/) `<T>`.');
+    const explicit = await buildCard('First & second, typed <T>.', 'A different paragraph.');
+    assert.equal(extracted.url, explicit.url);
+    assert.ok(extracted.pixels.equals(explicit.pixels), 'the first prose paragraph supplies the same plain text as description');
+    const edited = await buildCard(undefined, 'A different paragraph.');
+    assert.notEqual(edited.url, explicit.url);
+    assert.ok(!edited.pixels.equals(explicit.pixels), 'changing the visible summary changes the image itself');
+  });
   await rm(welcome);
 
   for (const lang of ['x-blog', 'und']) {
@@ -198,6 +225,7 @@ a + b
   await configureSite({
     name: '테스트 블로그',
     description: '사이트 기본 설명',
+    homeMetadata: { title: '연구 노트', description: '홈 전용 설명' },
     lang: 'ko-KR',
     url: blogUrl,
     author: '테스트 작성자',
@@ -240,6 +268,7 @@ a + b
     const post = parse(await html('posts/revised/index.html'));
     const home = parse(single);
     await assertPostCover(querySelector(post, 'head'), previewSite);
+    assert.deepEqual(await Array.fromAsync(glob('share-cards/*.png', { cwd: dist })), [], 'a custom cover and a draft need no generated PNG');
     assert.equal(sharingImage(querySelector(home, 'head'), '테스트 표지'), `${previewSite}/social-card.png?edition=2`);
     assert.equal(querySelector(post, 'main img'), undefined);
     assert.equal(querySelector(home, 'main img'), undefined);
@@ -549,7 +578,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   await t.test('publishes page-specific metadata, social cards, and JSON-LD in the static head', async () => {
     const image = 'https://blog.example.test/social-card.png?edition=2';
     for (const [pathname, title, description, type] of [
-      ['/', 'Posts', '사이트 기본 설명', 'WebSite'],
+      ['/', '연구 노트', '홈 전용 설명', 'WebSite'],
       ['/2/', 'Posts · Page 2', '사이트 기본 설명', 'WebPage'],
       ['/about/', '작성자 노트', '연구 활동 소개', 'WebPage'],
       ['/search/', 'Search posts', '사이트 기본 설명', 'WebPage'],
@@ -577,9 +606,16 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(data['@type'], type);
       assert.equal(data.url, url);
       assert.equal(data.description, description);
-      assert.equal(sharingImage(head, '테스트 표지'), image, pathname);
       assert.equal(data.inLanguage, 'ko-KR');
       if (type === 'BlogPosting') {
+        const card = new URL(sharingImage(head, `${title} | 테스트 블로그`));
+        assert.equal(card.origin, blogUrl);
+        assert.notEqual(card.href, image);
+        const response = await fetch(new URL(card.pathname, origin));
+        assert.equal(response.status, 200);
+        assert.match(response.headers.get('content-type') ?? '', /^image\/png\b/);
+        const { width, height } = await imageMetadata(new Uint8Array(await response.arrayBuffer()), card.href);
+        assert.deepEqual([width, height], [1200, 630]);
         assert.equal(data.headline, title);
         assert.equal(data.author['@type'], 'Person');
         assert.equal(data.author.name, '김하늘');
@@ -591,6 +627,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         assert.deepEqual(metaValues(head, 'article:modified_time'), ['2026-02-10']);
         assert.deepEqual(metaValues(head, 'article:tag'), ['Markdown', 'Astro', 'astro']);
       } else {
+        assert.equal(sharingImage(head, '테스트 표지'), image, pathname);
         assert.equal(data.name, type === 'WebSite' ? '테스트 블로그' : title);
         assert.equal(querySelectorAll(head, 'meta[property^="article:"]').length, 0);
       }
@@ -1416,9 +1453,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         ]);
       }
     }
-    assert.match(home, /<title>Posts \| 테스트 블로그<\/title>/);
-    assert.ok(!textContent(querySelector(parse(home), 'main')).includes('사이트 기본 설명'));
-    assert.match(home, /<meta name="description" content="사이트 기본 설명">/);
+    const main = querySelector(parse(home), 'main');
+    assert.equal(textContent(querySelector(main, 'h1')), 'Posts');
+    assert.ok(!textContent(main).includes('홈 전용 설명'));
     assert.match(article, /<meta name="description" content="최신 글 요약">/);
     const oldArticle = await html('posts/old/index.html');
     assert.match(oldArticle, /<meta name="description" content="사이트 기본 설명">/);

@@ -18,7 +18,10 @@
     "@astrojs/markdown-satteri": "^0.4.10",
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.7",
-    "astro": "^7.4.14"
+    "@expo-google-fonts/nanum-gothic": "^0.4.0",
+    "astro": "^7.4.14",
+    "satteri": "^0.11.7",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

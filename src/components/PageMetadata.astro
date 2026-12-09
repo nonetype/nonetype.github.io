@@ -1,12 +1,13 @@
 ---
 import { getImage } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
+import { generatedPostCard } from '../lib/post-card';
 import { isCardImageFormat } from '../lib/social-image';
 import { site } from '../site';
 
 type Props =
   | { title: string; description?: string; author?: string; post?: never }
-  | { post: CollectionEntry<'posts'>['data'] };
+  | { post: CollectionEntry<'posts'> };
 
 function toOpenGraphLocale(lang: string): string | undefined {
   try {
@@ -21,17 +22,23 @@ function toOpenGraphLocale(lang: string): string | undefined {
   }
 }
 
-const { post } = Astro.props;
-const { title, description = site.description, author = site.author } = post ?? Astro.props;
+async function sharingImage(entry?: CollectionEntry<'posts'>) {
+  if (!entry) return site.socialImage;
+  const { cover, coverAlt, title } = entry.data;
+  if (!cover) return generatedPostCard(entry).image;
+  if (!isCardImageFormat(cover.format)) {
+    throw new Error(`The cover for "${title}" contains unsupported ${cover.format} image data.`);
+  }
+  const { src } = await getImage({ src: cover, format: cover.format, layout: 'none' });
+  return { path: src, alt: coverAlt };
+}
+
+const props = Astro.props;
+const post = props.post?.data;
+const { title, description = site.description, author = site.author } = props.post ? props.post.data : props;
 const pageTitle = `${title} | ${site.name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
-if (post?.cover && !isCardImageFormat(post.cover.format)) {
-  throw new Error(`The cover for "${title}" contains unsupported ${post.cover.format} image data.`);
-}
-const socialImage = post?.cover ? {
-  path: (await getImage({ src: post.cover, format: post.cover.format, layout: 'none' })).src,
-  alt: post.coverAlt,
-} : site.socialImage;
+const socialImage = await sharingImage(props.post);
 const image = new URL(socialImage.path, Astro.site).href;
 const ogLocale = toOpenGraphLocale(site.lang);
 const isHome = Astro.url.pathname === import.meta.env.BASE_URL;
