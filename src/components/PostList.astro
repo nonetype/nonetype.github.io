@@ -4,9 +4,10 @@ import type { CollectionEntry } from 'astro:content';
 interface Props {
   posts: ReadonlyArray<CollectionEntry<'posts'>>;
   compact?: boolean;
+  prefetch?: 'hover';
 }
 
-const { posts, compact = false } = Astro.props;
+const { posts, compact = false, prefetch } = Astro.props;
 ---
 
 {posts.length === 0 ? (
@@ -18,12 +19,12 @@ const { posts, compact = false } = Astro.props;
         {compact ? (
           <>
             <time datetime={date}>{date}</time>
-            <a href={`/posts/${id}/`}>{title}</a>
+            <a href={`/posts/${id}/`} data-astro-prefetch={prefetch}>{title}</a>
           </>
         ) : (
           <>
             <div class="post-summary-heading">
-              <h2><a href={`/posts/${id}/`}>{title}</a></h2>
+              <h2><a href={`/posts/${id}/`} data-astro-prefetch={prefetch}>{title}</a></h2>
               <time datetime={date}>{date}</time>
             </div>
             {description && <p>{description}</p>}

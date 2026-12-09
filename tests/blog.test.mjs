@@ -116,6 +116,11 @@ export function getStaticPaths() {
     assert.equal((await readFeed()).channel.language, 'en');
   });
 
+  await t.test('only marks home titles when the build opts in', async () => {
+    const link = querySelector(parse(await html('index.html')), 'h2 a[href="/posts/welcome/"]');
+    assert.equal(link.attributes['data-astro-prefetch'], process.env.POST_LINK_PREFETCH === '1' ? 'hover' : undefined);
+  });
+
   await t.test('keeps shared section links on the translated pages', async () => {
     for (const [file, fragments] of [
       ['posts/welcome/index.html', [['코드-예제', 'code-example']]],
@@ -197,6 +202,7 @@ a + b
       { label: '프로필', href: 'https://social.example.test/@writer' },
     ],
     pageSize: 1,
+    postLinkPrefetch: 'hover',
   });
   const literalDescription = 'HTML에서 <T>, "</script>", &amp;를 표기하는 법';
   await writeFile(path.join(posts, 'revised.md'),
@@ -320,7 +326,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   const third = await html('3/index.html');
   const last = await html('4/index.html');
   assert.match(last, /href="\/posts\/revised\/"/, 'an update must not reorder published posts');
-  assert.match(home, /<h2>\s*<a href="\/posts\/notes\/recent\/">최신 글<\/a>\s*<\/h2>/);
+  assert.equal(textContent(querySelector(parse(home), 'h2 a[href="/posts/notes/recent/"]')), '최신 글');
   assert.doesNotMatch(home, /이전 글|비공개 글/);
   assert.match(second, /href="\/posts\/old\/"/);
   assert.doesNotMatch(second, /최신 글|비공개 글/);
@@ -339,6 +345,21 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   await t.test('generates a detail page for every published post and none for drafts', async () => {
     const files = await Array.fromAsync(glob('posts/**/*.html', { cwd: dist }));
     assert.deepEqual(files.sort(), publishedPaths.map((url) => path.join(url.slice(1), 'index.html')).sort());
+  });
+
+  await t.test('opts only home and related post titles into hover prefetch', async () => {
+    const expected = new Map([
+      ['index.html', '/posts/notes/recent/'],
+      ['posts/notes/recent/index.html', '/posts/revised/'],
+      ['posts/revised/index.html', '/posts/notes/recent/'],
+    ]);
+    for await (const file of glob('**/*.html', { cwd: dist })) {
+      const page = parse(await html(file));
+      const target = expected.get(file);
+      const links = querySelectorAll(page, '[data-astro-prefetch]');
+      assert.deepEqual(links.map(({ name, attributes }) =>
+        [name, attributes.href, attributes['data-astro-prefetch']]), target ? [['a', target, 'hover']] : [], file);
+    }
   });
 
   await t.test('omits stock Pagefind widgets from the published bundle', async () => {
@@ -659,6 +680,22 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     const page = await browser.newPage({
       viewport: { width: 360, height: 720 },
       permissions: ['clipboard-read', 'clipboard-write'],
+    });
+
+    await t.test('opens home and related post titles without JavaScript', async (t) => {
+      const context = await browser.newContext({ javaScriptEnabled: false });
+      t.after(() => context.close());
+      const page = await context.newPage();
+      await page.goto(origin);
+      for (const [section, title, pathname] of [
+        ['main', '최신 글', '/posts/notes/recent/'],
+        ['article footer section', '최근에 수정한 글', '/posts/revised/'],
+      ]) {
+        await page.locator(section).getByRole('link', { name: title, exact: true }).click();
+        const target = new URL(pathname, origin).href;
+        await page.waitForURL(target);
+        assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), title);
+      }
     });
 
     await t.test('preserves literal summary text in RSS readers that render HTML', async () => {
