@@ -1,19 +1,5 @@
 ---
-import Layout from '../../layouts/Layout.astro';
-import { labelHref } from '../../lib/label-url.js';
-import { getPostsByLabel } from '../../lib/posts';
-import { site } from '../../site';
-
-const tags = [...await getPostsByLabel('tags')].sort(([a], [b]) => a.localeCompare(b, site.lang));
+import LabelIndex from '../../components/LabelIndex.astro';
 ---
 
-<Layout title="Tags">
-  <h1>Tags</h1>
-  {tags.length === 0 ? <p>No posts have tags yet.</p> : (
-    <ul>
-      {tags.map(([tag, posts]) => (
-        <li><a href={labelHref('tags', tag)}>{tag}</a> · {posts.length} {posts.length === 1 ? 'post' : 'posts'}</li>
-      ))}
-    </ul>
-  )}
-</Layout>
+<LabelIndex field="tags" />

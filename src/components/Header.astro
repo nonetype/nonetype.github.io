@@ -1,15 +1,19 @@
 ---
-import Navigation from './Navigation.astro';
+import { site } from '../site';
+
+const path = Astro.url.pathname;
 ---
 
 <header class="site-header">
-  <Navigation />
-  <label class="theme-picker" hidden>
-    Theme
-    <select autocomplete="off">
-      <option value="system">System</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
-  </label>
+  <nav aria-label="Main menu">
+    <a class="wordmark" href="/" aria-current={path === '/' ? 'page' : undefined}>{site.name}</a>
+    <a href="/about/" aria-current={path === '/about/' ? 'page' : undefined}>About</a>
+    <a class="search-link" href="/search/" aria-label="Search" title="Search posts"
+      aria-current={path === '/search/' ? 'page' : undefined}>
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m16 16 5 5" />
+      </svg>
+    </a>
+  </nav>
 </header>

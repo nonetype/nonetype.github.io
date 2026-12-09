@@ -1,0 +1,28 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { labelHref } from '../lib/label-url.js';
+import { getPostsByLabel, type PostLabelField } from '../lib/posts';
+import { site } from '../site';
+
+interface Props {
+  field: PostLabelField;
+}
+
+const { field } = Astro.props;
+const title = field === 'tags' ? 'Tags' : 'Categories';
+const labels = [...await getPostsByLabel(field)].sort(([a], [b]) => a.localeCompare(b, site.lang));
+---
+
+<Layout title={title}>
+  <h1>{title}</h1>
+  {labels.length === 0 ? <p class="empty-list">No posts have {field} yet.</p> : (
+    <ul class="label-index" role="list">
+      {labels.map(([label, posts]) => (
+        <li>
+          <a href={labelHref(field, label)}>{label}</a>
+          <span>{posts.length} {posts.length === 1 ? 'post' : 'posts'}</span>
+        </li>
+      ))}
+    </ul>
+  )}
+</Layout>

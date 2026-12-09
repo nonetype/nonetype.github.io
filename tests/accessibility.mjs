@@ -89,7 +89,8 @@ export async function testAccessibility(t, browser, origin) {
   await t.test('keyboard search finds Korean and English posts and restores focus on clear', async (t) => {
     const page = await browser.newPage({ viewport });
     t.after(() => page.close());
-    await page.goto(new URL('search/', origin).href);
+    await page.goto(origin);
+    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Search' }).press('Enter');
     const search = page.getByRole('search');
     assert.equal(await search.count(), 1);
     const input = search.getByRole('searchbox', { name: 'Search the blog' });
@@ -141,7 +142,8 @@ export async function testAccessibility(t, browser, origin) {
     const page = await browser.newPage({ viewport });
     t.after(() => page.close());
     for (const [route, control, property, surface, minimum] of [
-      ['', page.getByRole('main').getByRole('link', { name: 'Markdown', exact: true }), 'color', 'body', 4.5],
+      ['', page.getByRole('main').getByRole('link', { name: '최신 글', exact: true }), 'color', 'body', 4.5],
+      ['posts/notes/recent/', page.getByRole('article').getByRole('link', { name: 'Markdown', exact: true }), 'color', 'body', 4.5],
       ['search/', page.getByRole('searchbox'), 'borderTopColor', 'body', 3],
       ['posts/winter-note/', page.getByRole('button', { name: 'Copy code' }).first(), 'borderTopColor', 'figcaption', 3],
     ]) {

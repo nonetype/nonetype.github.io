@@ -13,9 +13,9 @@ const archive = Array.from(byYear, ([year, posts]) => ({
 
 <Layout title="Archive">
   <h1>Archive</h1>
-  {archive.length === 0 && <p>No posts yet.</p>}
+  {archive.length === 0 && <p class="empty-list">No posts yet.</p>}
   {archive.map(({ year, months }) => (
-    <section>
+    <section class="archive-year">
       <h2>{year}</h2>
       {Array.from(months, ([month, posts]) => (
         <section>

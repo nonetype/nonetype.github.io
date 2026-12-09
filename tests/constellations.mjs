@@ -4,13 +4,13 @@ import { constellations } from '../src/lib/constellations.ts';
 const wide = { width: 1680, height: 820 };
 const chart = 'constellation-background svg';
 
-async function openPost(t, browser, origin, random, colorScheme = 'dark', deviceScaleFactor = 1) {
+async function openPage(t, browser, url, random, colorScheme = 'dark', deviceScaleFactor = 1) {
   const page = await browser.newPage({ viewport: wide, colorScheme, reducedMotion: 'no-preference', deviceScaleFactor });
   t.after(() => page.close());
   page.setDefaultTimeout(5000);
   await page.addInitScript((value) => { Math.random = () => value; }, random);
   await page.clock.install();
-  await page.goto(new URL('posts/winter-note/', origin).href);
+  await page.goto(url);
   return page;
 }
 
@@ -122,8 +122,18 @@ async function sampleStarlight({ png, points, scale }) {
 }
 
 export async function testConstellations(t, browser, origin) {
+  const post = new URL('posts/winter-note/', origin).href;
+
+  await t.test('keeps the constellation in the gutters of the post index', async (t) => {
+    const page = await openPage(t, browser, origin, 0);
+    await page.clock.fastForward(5500);
+    const svg = page.locator(chart);
+    await svg.waitFor();
+    assert.ok(await svg.evaluate(fitsGutter));
+  });
+
   await t.test('draws one constellation outside the post, holds it, fades it and waits again', async (t) => {
-    const page = await openPost(t, browser, origin, 0);
+    const page = await openPage(t, browser, post, 0);
     const svg = page.locator(chart);
     const layout = () => page.evaluate(() => [document.documentElement.scrollWidth,
       document.documentElement.scrollHeight, document.querySelector('main').clientWidth]);
@@ -195,7 +205,7 @@ export async function testConstellations(t, browser, origin) {
     const orion = constellations.findIndex(({ name }) => name === 'Orion');
     const [rigel, betelgeuse] = constellations[orion].stars.toSorted((a, b) => a[2] - b[2]);
     const density = 5;
-    const page = await openPost(t, browser, origin, (orion + 0.5) / constellations.length, 'dark', density);
+    const page = await openPage(t, browser, post, (orion + 0.5) / constellations.length, 'dark', density);
     const svg = page.locator(chart);
     await page.clock.fastForward(20_000);
     const { clip, points, scale, formed, retained } = await svg.evaluate((svg, stars) => {
@@ -239,7 +249,7 @@ export async function testConstellations(t, browser, origin) {
   });
 
   await t.test('cancels and restarts when theme, motion preference, available space or visibility changes', async (t) => {
-    const page = await openPost(t, browser, origin, 0.999);
+    const page = await openPage(t, browser, post, 0.999);
     const svg = page.locator(chart);
     const picker = page.getByRole('combobox', { name: 'Theme' });
     const show = async () => {
@@ -306,7 +316,7 @@ export async function testConstellations(t, browser, origin) {
   });
 
   await t.test('warms the renderer during the wait and recovers from a failed first request', async (t) => {
-    const page = await openPost(t, browser, origin, 0.999, 'light');
+    const page = await openPage(t, browser, post, 0.999, 'light');
     const svg = page.locator(chart);
     let attempts = 0;
     let retry;
@@ -326,7 +336,7 @@ export async function testConstellations(t, browser, origin) {
   });
 
   await t.test('stops repeated failures and starts a new wait on reconnect', async (t) => {
-    const page = await openPost(t, browser, origin, 0, 'light');
+    const page = await openPage(t, browser, post, 0, 'light');
     const svg = page.locator(chart);
     let failures = 0;
     await page.route(/\.js(?:\?|$)/, async (route) => { await route.abort(); failures++; }, { times: 2 });
@@ -342,7 +352,7 @@ export async function testConstellations(t, browser, origin) {
   });
 
   await t.test('a renderer that misses the whole window starts a fresh wait', async (t) => {
-    const page = await openPost(t, browser, origin, 0, 'light');
+    const page = await openPage(t, browser, post, 0, 'light');
     const svg = page.locator(chart);
     let slow;
     await page.route('**/*.js', (route) => { slow = route; }, { times: 1 });
@@ -358,7 +368,7 @@ export async function testConstellations(t, browser, origin) {
   });
 
   await t.test('defers drawing styles and ignores downloads from a previous wait', async (t) => {
-    const page = await openPost(t, browser, origin, 0, 'light');
+    const page = await openPage(t, browser, post, 0, 'light');
     const picker = page.getByRole('combobox', { name: 'Theme' });
     const svg = page.locator(chart);
     let download;

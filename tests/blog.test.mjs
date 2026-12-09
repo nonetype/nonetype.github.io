@@ -314,13 +314,11 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   assert.match(article, /<h1\b[^>]*>최신 글<\/h1>/);
   assert.match(article, /<strong>본문 확인<\/strong>/);
 
+  const timings = (header) => querySelectorAll(header, '.post-timing > *').map((item) => textContent(item).trim());
   await t.test('shows dates, reading time, and ordered label links in the post header', () => {
     const header = querySelector(parse(article), 'article header');
     assert.ok(header);
-    const text = textContent(header).replace(/\s+/g, ' ');
-    assert.match(text, /Published:?\s+2026-02-01/);
-    assert.match(text, /Updated:?\s+2026-02-10/);
-    assert.match(textContent(querySelector(header, '.post-timing')), /Estimated reading time:\s+2 min\b/);
+    assert.deepEqual(timings(header), ['Published 2026-02-01', 'Updated 2026-02-10', '2 min read']);
     assert.deepEqual(querySelectorAll(header, 'time').map((time) =>
       [time.attributes.datetime, textContent(time).trim()]), [
       ['2026-02-01', '2026-02-01'], ['2026-02-10', '2026-02-10'],
@@ -329,8 +327,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       ['categories', 'Categories', ['개발 노트', 'Dev']],
       ['tags', 'Tags', ['Markdown', 'Astro', 'astro']],
     ]) {
-      assert.ok(text.includes(label), label);
-      assert.deepEqual(querySelectorAll(header, `a[href^="/${path}/"]`).map((link) =>
+      assert.equal(textContent(querySelector(header, `a[href="/${path}/"]`)), label);
+      assert.deepEqual(querySelectorAll(header, `dd a[href^="/${path}/"]`).map((link) =>
         textContent(link).trim()), names);
     }
   });
@@ -340,7 +338,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const page = parse(await html(`posts/${slug}/index.html`));
       const header = querySelector(page, 'article header');
       assert.ok(header, slug);
-      assert.match(textContent(querySelector(header, '.post-timing')), /Estimated reading time:\s+1 min\b/, slug);
+      assert.ok(timings(header).includes('1 min read'), slug);
       if (slug === 'old') assert.doesNotMatch(textContent(header), /Updated|Categories|Tags/);
     }
     for (const page of [home, await html('archive/index.html')]) {
@@ -572,16 +570,21 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const home = await context.newPage();
       const picker = (view) => view.getByRole('combobox', { name: 'Theme' });
       await home.goto(origin);
-      assert.equal(await picker(home).count(), 1);
-      assert.equal(await picker(home).inputValue(), 'system');
+      assert.equal(await picker(home).count(), 0, 'the index has no settings controls');
+      const about = await context.newPage();
+      await about.goto(new URL('about/', origin).href);
+      assert.equal(await picker(about).inputValue(), 'system');
       const light = await paperColor(home);
       await home.emulateMedia({ colorScheme: 'dark' });
       const dark = await paperColor(home);
       assert.notEqual(dark, light);
 
-      await picker(home).selectOption({ label: 'Light' });
-      assert.equal(await paperColor(home), light);
-      await picker(home).selectOption({ label: 'Dark' });
+      const waitForHomePalette = (color) => home.waitForFunction((expected) =>
+        getComputedStyle(document.body).backgroundColor === expected, color);
+      await picker(about).selectOption({ label: 'Light' });
+      await waitForHomePalette(light);
+      await picker(about).selectOption({ label: 'Dark' });
+      await waitForHomePalette(dark);
       await home.emulateMedia({ colorScheme: 'light' });
       assert.equal(await paperColor(home), dark);
 
@@ -594,8 +597,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       await picker(search).selectOption({ label: 'System' });
       assert.equal(await paperColor(search), light);
       assert.notEqual(await fieldColor(), darkField);
-      await picker(home).getByRole('option', { name: 'System', selected: true }).waitFor({ state: 'attached' });
-      assert.equal(await paperColor(home), light);
+      await picker(about).getByRole('option', { name: 'System', selected: true }).waitFor({ state: 'attached' });
+      await waitForHomePalette(light);
       await search.reload();
       assert.equal(await picker(search).inputValue(), 'system');
       await search.emulateMedia({ colorScheme: 'dark' });
@@ -605,7 +608,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     await t.test('follows system changes without JavaScript and switches when storage is blocked', async (t) => {
       const reader = await browser.newPage({ javaScriptEnabled: false, colorScheme: 'dark' });
       t.after(() => reader.close());
-      await reader.goto(origin);
+      await reader.goto(new URL('about/', origin).href);
       assert.equal(await reader.getByRole('combobox', { name: 'Theme' }).count(), 0);
       const dark = await paperColor(reader);
       await reader.emulateMedia({ colorScheme: 'light' });
@@ -621,7 +624,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
           get() { throw new DOMException('Storage is blocked', 'SecurityError'); },
         });
       });
-      await restricted.goto(origin);
+      await restricted.goto(new URL('about/', origin).href);
       const picker = restricted.getByRole('combobox', { name: 'Theme' });
       assert.equal(await picker.inputValue(), 'system');
       await picker.selectOption({ label: 'Dark' });
@@ -664,11 +667,12 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     await t.test('keeps mobile navigation and theme controls large enough to tap', async (t) => {
       const view = await browser.newPage({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
       t.after(() => view.close());
-      await view.goto(origin);
-      const controls = view.locator('nav a, .theme-picker select');
-      for (const control of await controls.all()) {
-        const box = await control.boundingBox();
-        assert.ok(box && box.width >= 44 && box.height >= 44, await control.textContent());
+      for (const route of ['', 'about/']) {
+        await view.goto(new URL(route, origin).href);
+        for (const control of await view.locator('nav a, .theme-picker select').all()) {
+          const box = await control.boundingBox();
+          assert.ok(box && box.width >= 44 && box.height >= 44, await control.textContent());
+        }
       }
     });
 
@@ -855,30 +859,21 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(await page.locator('#result').textContent(), 'PASS');
     });
 
-    await page.goto(new URL('posts/winter-note/', origin).href);
-    await t.test('places the author sidebar beside wide posts and below narrow posts', async (t) => {
-      const bounds = async (view) => {
-        const main = await view.getByRole('main').boundingBox();
-        const aside = await view.getByRole('complementary', { name: 'Author information' }).boundingBox();
-        assert.ok(main && aside);
-        return { main, aside };
-      };
-
-      const mobile = await bounds(page);
-      assert.ok(mobile.aside.y >= mobile.main.y + mobile.main.height,
-        'the post must come before the sidebar');
-
-      const desktopPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-      t.after(() => desktopPage.close());
-      await desktopPage.goto(page.url());
-      await desktopPage.addStyleTag({ content: ':root { --sidebar-width: 240px; }' });
-      const desktop = await bounds(desktopPage);
-      assert.equal(desktop.aside.width, 240);
-      assert.ok(desktop.aside.x >= desktop.main.x + desktop.main.width &&
-        desktop.aside.y < desktop.main.y + desktop.main.height,
-        'the sidebar must sit to the right of the post');
+    await t.test('discovers topics through posts instead of the home page', async (t) => {
+      const view = await browser.newPage({ viewport: { width: 360, height: 720 }, javaScriptEnabled: false });
+      t.after(() => view.close());
+      for (const [topic, index, title] of [['Markdown', 'All tags', 'Tags'], ['Dev', 'All categories', 'Categories']]) {
+        await view.goto(origin);
+        assert.equal(await view.locator('body a[href^="/tags/"], body a[href^="/categories/"], body a[href="/archive/"]').count(), 0);
+        await view.getByRole('main').getByRole('link', { name: '최신 글' }).click();
+        await view.getByRole('article').getByRole('link', { name: topic, exact: true }).click();
+        assert.equal(await view.getByRole('main').getByRole('link', { name: '최신 글' }).count(), 1);
+        await view.getByRole('main').getByRole('link', { name: index }).click();
+        assert.equal(await view.getByRole('heading', { level: 1, name: title }).count(), 1);
+      }
     });
 
+    await page.goto(new URL('posts/winter-note/', origin).href);
     await t.test('numbers blank lines and scrolls long lines inside the block', async () => {
       const session = await page.context().newCDPSession(page);
       const { documents: [{ layout }], strings } = await session.send('DOMSnapshot.captureSnapshot', {
@@ -941,7 +936,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   });
 
   await t.test('finds published posts by Korean and English words in titles and bodies', async (t) => {
-    assert.match(home, /href="\/search\/"[^>]*>[^<]*Search/);
+    assert.ok(querySelector(parse(home), 'a[aria-label="Search"][href="/search/"]'));
 
     await t.test('prerenders the labeled searchbox without linking Pagefind assets', async () => {
       const response = await fetch(new URL('search/', origin));
@@ -976,7 +971,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       ['연륜연대학', []],
       ['요약', []],
       ['Published', []],
-      ['Estimated reading time', []],
+      ['min', []],
     ]) {
       const { results } = await pagefind.search(term);
       const matches = await Promise.all(results.map((result) => result.data()));
@@ -986,7 +981,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   });
 
   await t.test('archives all published posts by publication year and month on one page', async () => {
-    assert.match(home, /href="\/archive\/"[^>]*>Archive<\/a>/);
+    assert.ok(querySelector(parse(article), 'footer a[href="/archive/"]'));
     const archive = await html('archive/index.html');
     assert.match(archive, /<h1\b[^>]*>Archive<\/h1>/);
     assert.match(archive, /<time datetime="2025-02-01">2025-02-01<\/time>/);
@@ -1001,15 +996,19 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     ]);
   });
 
+  const labelCounts = (html) => new Map(querySelectorAll(parse(html), 'main li').map((row) =>
+    [textContent(querySelector(row, 'a')), textContent(querySelector(row, 'span')).trim()]));
+
   await t.test('links tags to paginated lists of matching published posts', async () => {
     const index = await html('tags/index.html');
     const revised = await html('posts/revised/index.html');
-    assert.match(home, /href="\/tags\/"/);
+    assert.doesNotMatch(home, /href="\/tags\//);
     assert.doesNotMatch(index, /초안전용/);
     await assert.rejects(html('tags/초안전용/index.html'), { code: 'ENOENT' });
 
-    assert.match(index, /Markdown<\/a>[^<]*\b2 posts\b/);
-    assert.match(index, /C\+\+<\/a>[^<]*\b1 post\b/);
+    const counts = labelCounts(index);
+    assert.equal(counts.get('Markdown'), '2 posts');
+    assert.equal(counts.get('C++'), '1 post');
     assert.match(index, /href="\/tags\/C\+\+\/"/);
     const links = [...index.matchAll(/<a href="(\/tags\/[^"]+\/)"[^>]*>([^<]+)<\/a>/g)];
     assert.deepEqual(links.map(([, , tag]) => tag),
@@ -1023,7 +1022,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.match(pathname, /^\/tags\/[^/]+\/$/);
       assert.equal(url.search + url.hash, '');
       const page = await html(`${pathname.slice(1)}index.html`);
-      assert.ok(page.match(/<h1>([^<]+)<\/h1>/)?.[1].includes(tag), href);
+      assert.equal(textContent(querySelector(parse(page), 'h1')), tag, href);
+      assert.ok(querySelector(parse(page), 'main a[href="/tags/"]'));
       const onRecent = ['Astro', 'astro', 'Markdown'].includes(tag);
       assert.deepEqual([...page.matchAll(/href="(\/posts\/[^"]+\/)"/g)].map(([, url]) => url),
         [onRecent ? '/posts/notes/recent/' : '/posts/revised/']);
@@ -1044,9 +1044,10 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   await t.test('links categories to matching published posts in publication order', async () => {
     const index = await html('categories/index.html');
     const revised = await html('posts/revised/index.html');
-    assert.match(home, /href="\/categories\/">Categories</);
-    assert.match(index, /개발 노트<\/a>[^<]*\b2 posts\b/);
-    assert.match(index, /Dev<\/a>[^<]*\b1 post\b/);
+    assert.doesNotMatch(home, /href="\/categories\//);
+    const counts = labelCounts(index);
+    assert.equal(counts.get('개발 노트'), '2 posts');
+    assert.equal(counts.get('Dev'), '1 post');
     assert.doesNotMatch(index, /초안분류/);
     await assert.rejects(html('categories/초안분류/index.html'), { code: 'ENOENT' });
 
@@ -1057,13 +1058,13 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const pathname = decodeURIComponent(href);
       assert.match(pathname, /^\/categories\/[^/?#]+\/$/);
       const page = await html(`${pathname.slice(1)}index.html`);
-      assert.ok(page.includes(`<h1>Category: ${name}</h1>`), href);
+      assert.equal(textContent(querySelector(parse(page), 'h1')), name, href);
+      assert.ok(querySelector(parse(page), 'main a[href="/categories/"]'));
       const onRecent = name === '개발 노트' || name === 'Dev';
       assert.deepEqual(postLinks(page), [onRecent ? '/posts/notes/recent/' : '/posts/revised/']);
       assert.ok((onRecent ? article : revised).includes(`href="${href}"`), href);
 
       if (name === '개발 노트') {
-        assert.ok(home.includes(`href="${href}"`), href);
         assert.equal(decodeURIComponent(page.match(/href="([^"]+)" rel="next"/)?.[1] ?? ''), `${pathname}2/`);
         const next = await html(`${pathname.slice(1)}2/index.html`);
         assert.deepEqual(postLinks(next), ['/posts/revised/']);
@@ -1091,7 +1092,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
   await t.test('applies site settings to the list and post pages', async () => {
     assert.equal(querySelector(parse(empty), 'footer'), undefined);
-    const linkPair = (link) => [link.attributes.href, textContent(link)];
+    const linkPair = (link) => [link.attributes.href, link.attributes['aria-label'] ?? textContent(link).trim()];
     for (const [page, pathname] of [
       [home, '/'],
       [second, '/2/'],
@@ -1107,20 +1108,22 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const current = querySelectorAll(menu, 'a[aria-current="page"]').map((link) => link.attributes.href);
       assert.deepEqual(current, ['/', '/about/'].includes(pathname) ? [pathname] : []);
       assert.deepEqual(querySelectorAll(menu, 'a').map(linkPair), [
-        ['/', '테스트 블로그'], ['/tags/', 'Tags'], ['/categories/', 'Categories'],
-        ['/archive/', 'Archive'], ['/search/', 'Search'], ['/about/', 'About'],
+        ['/', '테스트 블로그'], ['/about/', 'About'], ['/search/', 'Search'],
       ]);
-      const author = querySelector(document, 'aside a[href="/about/"]');
-      assert.ok(author);
-      assert.equal(textContent(author), '테스트 작성자');
-      const social = querySelector(document, 'footer nav[aria-label="Social links"]');
-      assert.ok(social);
-      assert.deepEqual(querySelectorAll(social, 'a[rel="me"]').map(linkPair), [
-        ['https://code.example.test/me', '코드'], ['https://social.example.test/@writer', '프로필'],
-      ]);
+      if (page === home || page === second) {
+        assert.equal(querySelector(document, 'aside'), undefined);
+        assert.equal(querySelector(document, 'footer'), undefined);
+        assert.equal(querySelector(document, 'select'), undefined);
+      } else {
+        const social = querySelector(document, 'footer nav[aria-label="Social links"]');
+        assert.ok(social);
+        assert.deepEqual(querySelectorAll(social, 'a[rel="me"]').map(linkPair), [
+          ['https://code.example.test/me', '코드'], ['https://social.example.test/@writer', '프로필'],
+        ]);
+      }
     }
     assert.match(home, /<title>Posts \| 테스트 블로그<\/title>/);
-    assert.match(home, /<p>사이트 기본 설명<\/p>/);
+    assert.ok(!textContent(querySelector(parse(home), 'main')).includes('사이트 기본 설명'));
     assert.match(home, /<meta name="description" content="사이트 기본 설명">/);
     assert.match(article, /<meta name="description" content="최신 글 요약">/);
     const oldArticle = await html('posts/old/index.html');
