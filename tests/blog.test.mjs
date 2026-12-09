@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { preview } from 'astro';
+import { imageMetadata } from 'astro/assets/utils';
 import astro from 'astro/package.json' with { type: 'json' };
 import { XMLParser } from 'fast-xml-parser';
 import { chromium } from 'playwright-core';
@@ -216,6 +217,9 @@ a + b
   await writeFile(path.join(posts, 'old.md'),
     `---\ntitle: ${almanacTitle}\ndate: 2026-01-01\n---\n${'겨울\t관측  '.repeat(95)}Stream backpressure for literal \`<img src=x>\` & text.\n`);
   await cp(path.join(project, 'tests/fixtures/posts'), posts, { recursive: true });
+  const publicScreenshot = '/fixed-screenshot.png?version=1';
+  const publicScreenshotSource = path.join(posts, 'notes/image.png');
+  await cp(publicScreenshotSource, path.join(root, 'public/fixed-screenshot.png'));
   await appendFile(path.join(posts, 'winter-note.md'), Array.from({ length: 28 }, (_, index) =>
     `\n## ${index + 1}일차 관측 기록\n\n북쪽 능선과 남쪽 계곡에서 잰 눈의 깊이를 비교했습니다.\n`).join(''));
   await writeFile(path.join(posts, 'notes/recent.md'),
@@ -236,6 +240,10 @@ author: " 김하늘 "
 ${'눈길 기록 '.repeat(100).trimEnd()}
 
 ![고드름 관찰 그림](./snow-depth.svg)
+
+![Screenshot of the icicle dashboard](./image.png)
+
+![Archived dashboard screenshot](${publicScreenshot})
 
 <p id="heading:준비와-설치">관측소 연락처</p>
 
@@ -542,6 +550,55 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     }
   });
 
+  const screenshots = [
+    { slug: 'winter-note', alt: 'Screenshot of the snow-depth dashboard', width: 1600, height: 900 },
+    { slug: 'notes/recent', alt: 'Screenshot of the icicle dashboard', width: 1536, height: 1024 },
+  ];
+  const widthCandidates = (srcset, pageUrl) => (srcset ? srcset.split(',') : []).map((candidate) => {
+    const descriptor = /^(\S+)\s+([1-9]\d*)w$/.exec(candidate.trim());
+    assert.ok(descriptor, `${pageUrl} must have width descriptors in srcset: ${srcset}`);
+    return { url: new URL(descriptor[1], pageUrl).href, width: Number(descriptor[2]) };
+  });
+
+  await t.test('publishes responsive candidates and intrinsic dimensions for local Markdown screenshots', async () => {
+    const urls = new Set();
+    for (const { slug, alt, width, height } of screenshots) {
+      const pageUrl = new URL(`posts/${slug}/`, origin);
+      const post = parse(await html(`posts/${slug}/index.html`));
+      const attributes = querySelector(post, `.prose img[alt="${alt}"]`)?.attributes;
+      assert.ok(attributes?.src, `${slug} must have an image with alt text "${alt}" and a source`);
+      assert.equal(attributes.width, String(width), slug);
+      assert.equal(attributes.height, String(height), slug);
+      assert.match(attributes.sizes ?? '', /\S/, `${slug} must have sizes`);
+      const candidates = widthCandidates(attributes.srcset, pageUrl);
+      const widths = new Set(candidates.map((candidate) => candidate.width));
+      assert.ok(widths.size > 1 && widths.size === candidates.length, `${slug} must have distinct widths`);
+      assert.ok(Math.max(...widths) <= width, `${slug} must not upscale its source`);
+      for (const { url, width: candidateWidth } of candidates) {
+        assert.equal(new URL(url).origin, pageUrl.origin, url);
+        assert.ok(!urls.has(url), `${slug} repeats the candidate ${url}`);
+        urls.add(url);
+        const response = await fetch(url, { redirect: 'manual' });
+        assert.equal(response.status, 200, url);
+        assert.match(response.headers.get('content-type') ?? '', /^image\//, url);
+        const asset = await imageMetadata(new Uint8Array(await response.arrayBuffer()), url);
+        assert.equal(asset.width, candidateWidth, url);
+        assert.ok(Math.abs(asset.height - candidateWidth * height / width) < 1,
+          `${url} must preserve the aspect ratio of ${slug}`);
+      }
+    }
+  });
+
+  await t.test('keeps the fixed public URL of a Markdown screenshot', async () => {
+    const image = querySelector(parse(article), '.prose img[alt="Archived dashboard screenshot"]');
+    assert.equal(image?.attributes.src, publicScreenshot);
+    assert.equal(image.attributes.srcset, undefined);
+    assert.equal(image.attributes.sizes, undefined);
+    const response = await fetch(new URL(publicScreenshot, origin), { redirect: 'manual' });
+    assert.equal(response.status, 200);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(publicScreenshotSource));
+  });
+
   await t.test('renders blog pages in Chromium', {
     skip: !process.env.CHROME_BIN && 'set CHROME_BIN to run the browser checks',
   }, async (t) => {
@@ -557,6 +614,66 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const visibleText = await page.evaluate((html) =>
         new DOMParser().parseFromString(html, 'text/html').body.textContent, summary);
       assert.equal(visibleText, literalDescription);
+    });
+
+    await t.test('selects and transfers a smaller screenshot on mobile without changing its shape', async (t) => {
+      const screenshot = screenshots[0];
+      const deviceScaleFactor = 1;
+      const measurements = [];
+      for (const { width, isMobile } of [{ width: 360, isMobile: true }, { width: 1280, isMobile: false }]) {
+        const name = isMobile ? 'mobile' : 'desktop';
+        const viewport = { width, height: 800 };
+        const context = await browser.newContext({ viewport, deviceScaleFactor, isMobile, hasTouch: isMobile });
+        try {
+          const view = await context.newPage();
+          const response = await view.goto(new URL(`posts/${screenshot.slug}/`, origin).href);
+          assert.equal(response?.status(), 200);
+          const target = view.locator('article .prose').getByRole('img', { name: screenshot.alt, exact: true });
+          await target.scrollIntoViewIfNeeded();
+          const { srcset, currentSrc, dpr, transferSize, encodedBodySize, image, prose, pageWidth } =
+            await target.evaluate(async (img) => {
+              await img.decode();
+              const resource = performance.getEntriesByName(img.currentSrc, 'resource')
+                .find((entry) => entry.initiatorType === 'img');
+              return {
+                srcset: img.srcset,
+                currentSrc: img.currentSrc,
+                dpr: window.devicePixelRatio,
+                transferSize: resource?.transferSize ?? 0,
+                encodedBodySize: resource?.encodedBodySize ?? 0,
+                image: img.getBoundingClientRect().toJSON(),
+                prose: img.closest('.prose').getBoundingClientRect().toJSON(),
+                pageWidth: document.documentElement.scrollWidth,
+              };
+            });
+          const candidateWidth = widthCandidates(srcset, view.url()).find(({ url }) => url === currentSrc)?.width;
+          const { pathname, search } = new URL(currentSrc);
+          t.diagnostic(`${name} ${width}×${viewport.height} DPR ${dpr}: ${pathname}${search} ` +
+            `(${candidateWidth}w), ${transferSize} B transferred, ${encodedBodySize} B encoded; ` +
+            `rendered ${image.width}×${image.height}px (ratio ${(image.width / image.height).toFixed(4)}), ` +
+            `image x=${image.left}..${image.right}, prose x=${prose.left}..${prose.right}`);
+          assert.equal(dpr, deviceScaleFactor, name);
+          assert.ok(candidateWidth, `${name} must select a width candidate from srcset`);
+          if (isMobile) {
+            assert.ok(candidateWidth >= image.width * dpr && candidateWidth <= viewport.width * dpr,
+              'the phone candidate must cover the rendered screenshot without exceeding the screen width');
+          }
+          assert.ok(transferSize > 0 && encodedBodySize > 0, `${name} must download the selected image`);
+          assert.ok(image.width > 0 && image.height > 0, name);
+          assert.ok(image.left >= prose.left - 1 && image.right <= prose.right + 1, `${name} image must fit the prose`);
+          assert.ok(Math.abs(image.width - prose.width) < 1, `${name} screenshot must fill the prose width`);
+          assert.ok(Math.abs(image.height - image.width * screenshot.height / screenshot.width) < 1,
+            `${name} screenshot must preserve its aspect ratio`);
+          assert.ok(pageWidth <= viewport.width, `${name} page must fit the viewport`);
+          measurements.push({ candidateWidth, transferSize, encodedBodySize });
+        } finally {
+          await context.close();
+        }
+      }
+      const [mobile, desktop] = measurements;
+      assert.ok(mobile.candidateWidth < desktop.candidateWidth, 'mobile must select a smaller width candidate');
+      assert.ok(mobile.encodedBodySize < desktop.encodedBodySize, 'the mobile image must encode to fewer bytes');
+      assert.ok(mobile.transferSize < desktop.transferSize, 'mobile must transfer fewer image bytes');
     });
 
     await t.test('accessible browsing', (t) => testAccessibility(t, browser, origin));
