@@ -1,11 +1,11 @@
 /* Hallmark / Index-First. A paper index, a terminal cursor, and no entrance motion. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#faf9f5, #191e1b);
-  --ink: light-dark(#232821, #e9eee9);
-  --muted: light-dark(#596259, #b4c1ba);
-  --accent: light-dark(#196247, #85d7bc);
-  --rule: light-dark(#d2d5ca, #45534b);
+  --paper: light-dark(#fafafa, #121212);
+  --ink: light-dark(#202020, #ededed);
+  --muted: light-dark(#595959, #b3b3b3);
+  --accent: light-dark(#424242, #d4d4d4);
+  --rule: light-dark(#d4d4d4, #424242);
   --prose-tint: color-mix(in srgb, var(--rule) 32%, var(--paper));
   --line-number-opacity: 0.65;
 
