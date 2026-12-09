@@ -242,9 +242,16 @@ h1 {
   @supports (appearance: base-select) and selector(::picker(select)) {
     .theme-select select,
     .theme-select select::picker(select) { appearance: base-select; }
-    .theme-select select {
+    .theme-select select { align-items: center; }
+    .theme-select select > button {
+      display: inline-grid;
       align-items: center;
-      min-inline-size: calc(6ch + 3.25rem);
+      text-align: start;
+    }
+    .theme-select select > button > * { grid-area: 1 / 1; }
+    .theme-select-measure {
+      padding-inline-end: var(--space-sm);
+      visibility: hidden;
     }
     .theme-select select::picker-icon { display: none; }
     .theme-select select::picker(select) {
