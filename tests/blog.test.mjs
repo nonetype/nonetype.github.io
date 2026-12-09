@@ -22,7 +22,7 @@ const metaValues = (head, key) => {
   return querySelectorAll(head, `meta[${attr}="${key}"]`).map((tag) => tag.attributes.content);
 };
 const structuredData = (head) => {
-  const scripts = querySelectorAll(head, 'script[type="application/ld+json"]');
+  const scripts = querySelectorAll(head, 'script[type="application/ld+json"][data-page-metadata]');
   assert.equal(scripts.length, 1);
   return JSON.parse(textContent(scripts[0]));
 };
@@ -583,12 +583,15 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
     const revised = querySelector(parse(await html('posts/revised/index.html')), 'head');
     assert.equal(structuredData(revised).description, literalDescription);
-    await assertPostCover(revised, blogUrl);
 
     const { pathname, search } = new URL(image);
     const response = await fetch(new URL(pathname + search, origin));
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /^image\/png\b/);
+  });
+
+  await t.test('publishes the cover when Markdown optimizes a separate copy of the same image', async () => {
+    await assertPostCover(querySelector(parse(await html('posts/revised/index.html')), 'head'), blogUrl);
   });
 
   await t.test('renders GFM and Markdown elements in a published post', async () => {

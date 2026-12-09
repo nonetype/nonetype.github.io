@@ -1,4 +1,5 @@
 ---
+import { getImage } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import { isCardImageFormat } from '../lib/social-image';
 import { site } from '../site';
@@ -27,9 +28,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site).href;
 if (post?.cover && !isCardImageFormat(post.cover.format)) {
   throw new Error(`The cover for "${title}" contains unsupported ${post.cover.format} image data.`);
 }
-const socialImage = post?.cover
-  ? { path: post.cover.src, alt: post.coverAlt }
-  : site.socialImage;
+const socialImage = post?.cover ? {
+  path: (await getImage({ src: post.cover, format: post.cover.format, layout: 'none' })).src,
+  alt: post.coverAlt,
+} : site.socialImage;
 const image = new URL(socialImage.path, Astro.site).href;
 const ogLocale = toOpenGraphLocale(site.lang);
 const isHome = Astro.url.pathname === import.meta.env.BASE_URL;
