@@ -25,6 +25,8 @@ date: 2025-02-28
 
 ![북쪽 능선과 남쪽 계곡의 적설량 비교](./snow-depth.svg)
 
+![Screenshot of the snow-depth dashboard](./image.png)
+
 <svg role="img" aria-label="능선 단면" width="840" height="280" viewBox="0 0 840 280">
   <path d="M0 270L300 20L840 270Z" fill="currentColor" />
 </svg>
