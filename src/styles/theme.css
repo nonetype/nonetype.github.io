@@ -249,7 +249,7 @@ h1 {
   @supports (appearance: base-select) and selector(::picker(select)) {
     .theme-select select,
     .theme-select select::picker(select) { appearance: base-select; }
-    .theme-select select { align-items: center; }
+    .theme-select select { align-items: stretch; }
     .theme-select select > button {
       display: inline-grid;
       align-items: center;
