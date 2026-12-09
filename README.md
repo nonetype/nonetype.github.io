@@ -140,13 +140,14 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 ![터미널에 표시된 nonetype 이름과 밑줄 커서](/social-card.png)
 ```
 
-글을 공유할 때 쓸 표지 파일을 글 옆에 두고 frontmatter에 다음 두 줄을 추가하세요.
+글을 공유할 때 쓸 표지 파일을 글 옆에 두세요. 예를 들어 [대시보드 이미지](tests/fixtures/posts/image.png)를
+`image.png`로 복사한 뒤 글의 frontmatter에 다음 두 줄을 추가하세요.
 `cover`에는 [Astro가 지원하는 이미지](https://docs.astro.build/ko/guides/images/)의 경로를
 Markdown 파일 기준으로 적으세요. 표지를 지정하고 `coverAlt`를 생략하거나 공백만 적으면 빌드가 실패합니다.
 
 ```yaml
-cover: ./snow-depth.png
-coverAlt: "북쪽 능선과 남쪽 계곡의 적설량을 비교한 막대그래프"
+cover: ./image.png
+coverAlt: "파란색과 흰색 막대로 적설량을 비교한 대시보드"
 ```
 
 표지는 본문이나 홈 목록에 표시되지 않습니다. `cover`를 생략한 글과 일반 페이지는

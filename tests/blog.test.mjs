@@ -1369,6 +1369,11 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.throws(rebuild, /\bdate\b/);
   });
 
+  const assertInvalidFrontmatter = async (fields, error) => {
+    await writeFile(path.join(posts, 'invalid.md'), `---\ntitle: 검증용 글\ndate: 2026-01-01\n${fields}\n---\n`);
+    assert.throws(rebuild, error);
+  };
+
   for (const [field, value] of [
     ['tags', 'Astro'],
     ['tags', '[" Astro ", Astro]'],
@@ -1379,11 +1384,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     ['author', '"  "'],
     ['author', '[김하늘]'],
   ]) {
-    await t.test(`rejects ${field}: ${value}`, async () => {
-      await writeFile(path.join(posts, 'invalid.md'),
-        `---\ntitle: 검증용 글\ndate: 2026-01-01\n${field}: ${value}\n---\n`);
-      assert.throws(rebuild, new RegExp(`\\b${field}\\b`));
-    });
+    await t.test(`rejects ${field}: ${value}`, () =>
+      assertInvalidFrontmatter(`${field}: ${value}`, new RegExp(`\\b${field}\\b`)));
   }
 
   for (const [name, fields, error] of [
@@ -1394,9 +1396,6 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     ['a non-image in a draft', 'draft: true\ncover: ./revised.md\ncoverAlt: 표지', /\bcover\b/],
     ['missing image', 'cover: ./missing-card.png\ncoverAlt: 없는 표지', /missing-card\.png/],
   ]) {
-    await t.test(`rejects a post cover with ${name}`, async () => {
-      await writeFile(path.join(posts, 'invalid.md'), `---\ntitle: 검증용 글\ndate: 2026-01-01\n${fields}\n---\n`);
-      assert.throws(rebuild, error);
-    });
+    await t.test(`rejects a post cover with ${name}`, () => assertInvalidFrontmatter(fields, error));
   }
 });
