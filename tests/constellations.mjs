@@ -44,10 +44,14 @@ function sampleDrawing(svg) {
     return alpha;
   };
   const light = (core) => Number(getComputedStyle(core).fillOpacity) * opacity(core);
-  const remaining = (edge) => Math.abs(parseFloat(getComputedStyle(edge).strokeDashoffset));
+  const scale = svg.getScreenCTM().a;
+  const drawnLength = (edge) => {
+    const { width, height } = edge.getBoundingClientRect();
+    return Math.hypot(width, height) / scale;
+  };
   const frames = Array.from({ length: 81 }, (_, index) => {
     seek(complete * index / 80);
-    return { stars: stars.map(light), lines: edges.map(remaining) };
+    return { stars: stars.map(light), lines: edges.map(drawnLength) };
   });
   const inverse = svg.getScreenCTM().inverse();
   const lights = stars.map((core, i) => {
@@ -63,7 +67,7 @@ function sampleDrawing(svg) {
     return {
       stars: stars.map(light),
       chart: { opacity: Number(getComputedStyle(svg).opacity), box: svg.getBoundingClientRect().toJSON() },
-      lines: edges.map((edge) => ({ remaining: remaining(edge), box: edge.getBoundingClientRect().toJSON(),
+      lines: edges.map((edge) => ({ box: edge.getBoundingClientRect().toJSON(),
         opacity: Number(getComputedStyle(edge).strokeOpacity) * opacity(edge) })),
     };
   });
@@ -148,13 +152,16 @@ export async function testConstellations(t, browser, origin) {
     assert.ok(companions.every((star) => star.peak <= lead.peak * 0.8), 'only the lead has a strong glint');
     assert.ok(lights.every((star) => star.peak > star.settled && star.settled > 0));
     assert.ok(new Set(lights.map((star) => star.settled)).size > 1, 'the resting light preserves magnitude differences');
-    assert.equal(lines[0].length, stars.reduce((sum, star) => sum + star[3].length, 0));
-    assert.ok(lines[companions[0].onset - 1].every((value) => value >= 0.99), 'no line leads to an unlit star');
-    assert.ok(lines[0].every((_, i) => lines.some((frame) => frame[i] > 0 && frame[i] < 0.99)));
-    assert.ok(lines.at(-1).every((value) => value === 0));
+    const spans = stars.flatMap(([x, y, , links]) => links.map((j) => Math.hypot(stars[j][0] - x, stars[j][1] - y)));
+    assert.equal(lines[0].length, spans.length);
+    assert.ok(lines[companions[0].onset - 1].every((length) => length < 0.01), 'no line leads to an unlit star');
+    spans.forEach((span, i) => {
+      assert.ok(lines.some((frame) => frame[i] > 0.1 && frame[i] < span - 0.1), 'each line grows');
+      assert.ok(Math.abs(lines.at(-1)[i] - span) < 0.01, 'the finished line spans its two stars');
+    });
     const [formed] = heldFrames;
     assert.ok(holdTime >= 15_000 && holdTime <= 30_000 && formed.chart.opacity === 1);
-    assert.ok(formed.lines.every((line) => line.remaining === 0 && line.opacity > 0), 'formed lines are visible and complete');
+    assert.ok(formed.lines.every((line) => line.opacity > 0), 'formed lines are visible and complete');
     for (const frame of heldFrames) {
       assert.deepEqual(frame.chart, formed.chart, 'the chart stays still and fully visible during the hold');
       assert.deepEqual(frame.lines, formed.lines, 'completed lines stay steady during the hold');
@@ -186,7 +193,7 @@ export async function testConstellations(t, browser, origin) {
     const page = await openPost(t, browser, origin, (orion + 0.5) / constellations.length, 'dark', density);
     const svg = page.locator(chart);
     await page.clock.fastForward(20_000);
-    const { clip, points, scale, formed } = await svg.evaluate((svg, stars) => {
+    const { clip, points, scale, formed, retained } = await svg.evaluate((svg, stars) => {
       const animations = svg.getAnimations({ subtree: true });
       const fade = animations.find((animation) => animation.effect.target === svg);
       const time = fade.effect.getTiming().delay - 1000;
@@ -196,7 +203,10 @@ export async function testConstellations(t, browser, origin) {
       }
       const edges = [...svg.querySelectorAll('.constellation-edge')];
       const formed = getComputedStyle(svg).opacity === '1' && edges.length > 0 &&
-        edges.every((edge) => parseFloat(getComputedStyle(edge).strokeDashoffset) === 0);
+        edges.every((edge) => getComputedStyle(edge).opacity === '1');
+      const retained = svg.getAnimations({ subtree: true })
+        .filter((animation) => animation.effect.getComputedTiming().endTime <= time)
+        .map((animation) => animation.animationName);
       for (const edge of edges) edge.style.visibility = 'hidden';
       const { left, top, right, bottom } = svg.getBoundingClientRect();
       const x = Math.floor(left), y = Math.floor(top);
@@ -206,9 +216,10 @@ export async function testConstellations(t, browser, origin) {
         const point = new DOMPoint(sx, sy).matrixTransform(matrix);
         return { x: point.x - x, y: point.y - y };
       });
-      return { clip, points, scale: Math.hypot(matrix.a, matrix.b), formed };
+      return { clip, points, scale: Math.hypot(matrix.a, matrix.b), formed, retained };
     }, [rigel.slice(0, 2), betelgeuse.slice(0, 2)]);
     assert.ok(formed, 'capture the completed figure before it fades');
+    assert.deepEqual(retained, [], 'finished entrance effects should not be retained during the hold');
     const png = (await page.screenshot({ clip })).toString('base64');
     const [cool, warm] = await page.evaluate(sampleStarlight, {
       png, points: points.map(({ x, y }) => ({ x: x * density, y: y * density })), scale: scale * density,
@@ -289,7 +300,7 @@ export async function testConstellations(t, browser, origin) {
     await stayOff();
   });
 
-  await t.test('a late chart download cannot draw over a fresh wait', async (t) => {
+  await t.test('defers drawing styles and ignores downloads from a previous wait', async (t) => {
     const page = await openPost(t, browser, origin, 0, 'light');
     const picker = page.getByRole('combobox', { name: '화면 테마' });
     const svg = page.locator(chart);
@@ -306,8 +317,14 @@ export async function testConstellations(t, browser, origin) {
     await (await download.request().response()).finished();
     await page.clock.fastForward(4000);
     assert.equal(await svg.count(), 0);
+    const beforeReveal = await page.evaluate(() => Array.from(document.styleSheets,
+      (sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')).join('\n'));
     await page.clock.fastForward(1500);
     await svg.waitFor();
     assert.equal(await svg.count(), 1);
+    const names = await svg.evaluate((el) =>
+      [...new Set(el.getAnimations({ subtree: true }).map((animation) => animation.animationName))]);
+    assert.ok(names.length > 0);
+    for (const name of names) assert.ok(!beforeReveal.includes(`@keyframes ${name} `), `${name} installed before reveal`);
   });
 }

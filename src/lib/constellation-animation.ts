@@ -1,4 +1,9 @@
+import stylesheet from '../styles/constellation.css?inline';
 import { constellations, type Star } from './constellations';
+
+// Astro hoists plain CSS imports into the page, even for this lazy renderer.
+const drawingStyle = document.createElement('style');
+drawingStyle.textContent = stylesheet;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LEAD_MS = 1800;
@@ -76,6 +81,7 @@ function starGlyph([x, y, magnitude, , colorIndex]: Star, lead: boolean, prefix:
 }
 
 export function createChart(): SVGSVGElement {
+  if (!drawingStyle.isConnected) document.head.append(drawingStyle);
   const { stars } = constellations[Math.floor(Math.random() * constellations.length)];
   const lead = stars.reduce((best, star, i) => star[2] < stars[best][2] ? i : best, 0);
   const distances = stars.map(([x, y]) => Math.hypot(x - stars[lead][0], y - stars[lead][1]));
@@ -94,9 +100,15 @@ export function createChart(): SVGSVGElement {
       const [near, far] = distances[i] <= distances[j] ? [i, j] : [j, i];
       const [x, y] = stars[near];
       const [endX, endY] = stars[far];
+      const dx = endX - x;
+      const dy = endY - y;
+      const length = Math.hypot(dx, dy);
       const delay = GROUP_ONSET_MS + 110 + Math.round(distances[near] * 2);
-      const duration = 580 + Math.round(Math.hypot(endX - x, endY - y) * 9);
-      const edge = svgNode('path', { class: 'constellation-edge', d: `M ${x} ${y} L ${endX} ${endY}`, pathLength: 1 });
+      const duration = 580 + Math.round(length * 9);
+      // Grow along the line's local x axis without repainting a dashed stroke each frame.
+      const edge = svgNode('line', { class: 'constellation-edge', x2: length });
+      edge.style.translate = `${x}px ${y}px`;
+      edge.style.rotate = `${Math.atan2(dy, dx)}rad`;
       edge.style.animationDelay = `${delay}ms`;
       edge.style.animationDuration = `${duration}ms`;
       edges.append(edge);
