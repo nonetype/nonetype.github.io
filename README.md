@@ -136,9 +136,18 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 ![터미널에 표시된 nonetype 이름과 밑줄 커서](/social-card.png)
 ```
 
-사이트 링크를 공유할 때 표시할 이미지는 [src/site.ts](src/site.ts)에서 바꾸세요.
-`socialImage.path`에는 `/social-card.png` 같은 공개 경로나 HTTPS 이미지 주소를,
-`socialImage.alt`에는 이미지 설명을 적으세요.
+글을 공유할 때 쓸 표지 파일을 글 옆에 두고 frontmatter에 다음 두 줄을 추가하세요.
+`cover`에는 [Astro가 지원하는 이미지](https://docs.astro.build/ko/guides/images/)의 경로를
+Markdown 파일 기준으로 적으세요. 표지를 지정하고 `coverAlt`를 생략하거나 공백만 적으면 빌드가 실패합니다.
+
+```yaml
+cover: ./snow-depth.png
+coverAlt: "북쪽 능선과 남쪽 계곡의 적설량을 비교한 막대그래프"
+```
+
+표지는 본문이나 홈 목록에 표시되지 않습니다. `cover`를 생략한 글과 일반 페이지는
+[src/site.ts](src/site.ts)의 `socialImage`를 사용합니다. `socialImage.path`에는
+`/social-card.png` 같은 공개 경로나 HTTPS 주소를, `socialImage.alt`에는 이미지 설명을 적으세요.
 
 ## 작성자 소개 수정하기
 
@@ -164,7 +173,8 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 | `socialLinks` | 홈과 그 다음 목록 페이지를 제외한 페이지 하단에 표시할 링크 배열. 항목마다 `label`에 표시 이름, `href`에 프로필 URL을 적으세요. 빈 배열이면 표시하지 않습니다. |
 | `pageSize` | 목록 한 페이지에 표시할 글 수. 양의 정수를 사용하세요. |
 
-Open Graph와 Twitter Card는 페이지 제목과 설명, [기본 공유 이미지](public/social-card.png)를 사용합니다.
+Open Graph와 Twitter Card는 페이지 제목과 설명을 사용합니다. 두 카드와 JSON-LD의
+`image`는 같은 [공유 이미지](#이미지-관리하기)를 가리킵니다.
 `og:url`과 JSON-LD의 `url`은 해당 페이지의 canonical URL과 같습니다.
 JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPage`로 표시합니다.
 글에는 작성자와 발행일이 포함되며, `updated`를 적은 글에만 수정일이 나옵니다.
