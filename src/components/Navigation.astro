@@ -3,15 +3,15 @@ import { site } from '../site';
 
 const links = [
   { href: '/', label: site.name },
-  { href: '/tags/', label: '태그 목록' },
-  { href: '/categories/', label: '카테고리 목록' },
-  { href: '/archive/', label: '아카이브' },
-  { href: '/search/', label: '검색' },
-  { href: '/about/', label: '작성자 소개' },
+  { href: '/tags/', label: 'Tags' },
+  { href: '/categories/', label: 'Categories' },
+  { href: '/archive/', label: 'Archive' },
+  { href: '/search/', label: 'Search' },
+  { href: '/about/', label: 'About' },
 ];
 ---
 
-<nav aria-label="주 메뉴">
+<nav aria-label="Main menu">
   {links.map(({ href, label }) => (
     <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
   ))}

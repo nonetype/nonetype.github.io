@@ -31,9 +31,9 @@ const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
       <PostSummary data={post.data} readingMinutes={readingMinutes} />
     </header>
     {outline.length > 0 && (
-      <nav class="post-outline" aria-label="목차">
+      <nav class="post-outline" aria-label="Table of contents">
         <details open>
-          <summary>목차</summary>
+          <summary>Table of contents</summary>
           <PostOutline items={outline} />
         </details>
       </nav>
@@ -42,11 +42,11 @@ const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
     <footer>
       {relatedPosts.length > 0 && (
         <section>
-          <h2>관련 글</h2>
+          <h2>Related posts</h2>
           <PostList posts={relatedPosts} compact />
         </section>
       )}
-      <p><a href="/">글 목록으로</a></p>
+      <p><a href="/">Back to all posts</a></p>
     </footer>
   </article>
 </Layout>

@@ -11,11 +11,11 @@ export const getStaticPaths = (async ({ paginate }) =>
 ) satisfies GetStaticPaths;
 
 const { page } = Astro.props;
-const title = page.currentPage === 1 ? '글 목록' : `글 목록 · ${page.currentPage}페이지`;
+const title = page.currentPage === 1 ? 'Posts' : `Posts · Page ${page.currentPage}`;
 ---
 
 <Layout title={title}>
-  <h1>글 목록</h1>
+  <h1>Posts</h1>
   <p>{site.description}</p>
   <PostList posts={page.data} />
   <Pagination page={page} />

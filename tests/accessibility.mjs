@@ -27,7 +27,7 @@ export async function testAccessibility(t, browser, origin) {
     await page.goto(origin);
     const main = page.getByRole('main');
     await page.keyboard.press('Tab');
-    const skip = page.getByRole('link', { name: '본문으로 건너뛰기' });
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
     assert.ok(await skip.evaluate((el) => {
       const rect = el.getBoundingClientRect();
       const style = getComputedStyle(el);
@@ -47,10 +47,10 @@ export async function testAccessibility(t, browser, origin) {
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    assert.ok(await page.getByText('목차', { exact: true }).evaluate((el) => el === document.activeElement));
+    assert.ok(await page.getByText('Table of contents', { exact: true }).evaluate((el) => el === document.activeElement));
     await page.keyboard.press('Space');
     await page.keyboard.press('Tab');
-    const scroll = page.getByRole('group', { name: '표 가로 스크롤' });
+    const scroll = page.getByRole('group', { name: 'Scroll table horizontally' });
     assert.ok(await scroll.evaluate((el) => el.matches(':focus-visible')));
     assert.equal(await scroll.getByRole('columnheader', { name: '적설량' }).count(), 1);
     await page.keyboard.press('ArrowRight');
@@ -78,7 +78,7 @@ export async function testAccessibility(t, browser, origin) {
     const page = await browser.newPage({ viewport, javaScriptEnabled: false });
     t.after(() => page.close());
     await page.goto(new URL('posts/winter-note/', origin).href);
-    await page.getByText('목차', { exact: true }).press('Space');
+    await page.getByText('Table of contents', { exact: true }).press('Space');
     await page.keyboard.press('Tab');
     await page.keyboard.press('ArrowRight');
     await t.waitFor(async () => assert.ok(await page.evaluate(() => document.activeElement.scrollLeft > 0)));
@@ -92,8 +92,8 @@ export async function testAccessibility(t, browser, origin) {
     await page.goto(new URL('search/', origin).href);
     const search = page.getByRole('search');
     assert.equal(await search.count(), 1);
-    const input = search.getByRole('searchbox', { name: '사이트 검색' });
-    const clear = search.getByRole('button', { name: '비우기' });
+    const input = search.getByRole('searchbox', { name: 'Search the blog' });
+    const clear = search.getByRole('button', { name: 'Clear' });
     const status = search.getByRole('status');
     const isFocused = (element) => element.evaluate((el) => el === document.activeElement);
     await page.keyboard.press('Tab');
@@ -103,7 +103,7 @@ export async function testAccessibility(t, browser, origin) {
 
     await page.keyboard.insertText('고드름');
     await page.keyboard.press('Enter');
-    await status.filter({ hasText: '고드름에 대한 결과 1건' }).waitFor();
+    await status.filter({ hasText: '1 result for "고드름"' }).waitFor();
     await search.getByRole('link', { name: '최신 글' }).waitFor();
     await page.keyboard.press('Tab');
     assert.ok(await isFocused(clear));
@@ -113,7 +113,7 @@ export async function testAccessibility(t, browser, origin) {
     assert.equal(await search.getByRole('link').count(), 0);
 
     await page.keyboard.type('Almanac');
-    await status.filter({ hasText: 'Almanac에 대한 결과 1건' }).waitFor();
+    await status.filter({ hasText: '1 result for "Almanac"' }).waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await input.inputValue(), '');
     assert.ok(await isFocused(input));
@@ -132,9 +132,9 @@ export async function testAccessibility(t, browser, origin) {
     const page = await browser.newPage({ viewport, javaScriptEnabled: false });
     t.after(() => page.close());
     await page.goto(new URL('search/', origin).href);
-    await page.getByText(/글을 검색하려면 자바스크립트를 켜 주세요/).waitFor();
+    await page.getByText(/Enable JavaScript to search posts/).waitFor();
     assert.equal(await page.getByRole('searchbox', { disabled: false }).count(), 0);
-    assert.equal(await page.getByRole('main').getByRole('link', { name: '아카이브' }).getAttribute('href'), '/archive/');
+    assert.equal(await page.getByRole('main').getByRole('link', { name: 'browse the archive' }).getAttribute('href'), '/archive/');
   });
 
   await t.test('links and control borders contrast with their backgrounds in both palettes', async (t) => {
@@ -143,7 +143,7 @@ export async function testAccessibility(t, browser, origin) {
     for (const [route, control, property, surface, minimum] of [
       ['', page.getByRole('main').getByRole('link', { name: 'Markdown', exact: true }), 'color', 'body', 4.5],
       ['search/', page.getByRole('searchbox'), 'borderTopColor', 'body', 3],
-      ['posts/winter-note/', page.getByRole('button', { name: '코드 복사' }).first(), 'borderTopColor', 'figcaption', 3],
+      ['posts/winter-note/', page.getByRole('button', { name: 'Copy code' }).first(), 'borderTopColor', 'figcaption', 3],
     ]) {
       await page.goto(new URL(route, origin).href);
       for (const colorScheme of ['light', 'dark']) {

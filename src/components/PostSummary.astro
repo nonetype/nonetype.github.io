@@ -15,9 +15,9 @@ const isDetail = href === undefined;
   <>
     <h1 data-pagefind-body="" data-pagefind-meta="title">{data.title}</h1>
     <p class="post-timing">
-      <span>발행일: <time datetime={data.date}>{data.date}</time></span>
-      {data.updated && <span>수정일: <time datetime={data.updated}>{data.updated}</time></span>}
-      <span>읽기 소요 시간: 약 {readingMinutes}분</span>
+      <span>Published: <time datetime={data.date}>{data.date}</time></span>
+      {data.updated && <span>Updated: <time datetime={data.updated}>{data.updated}</time></span>}
+      <span>Estimated reading time: {readingMinutes} min</span>
     </p>
   </>
 ) : compact ? (
@@ -35,12 +35,12 @@ const isDetail = href === undefined;
   <>
     {data.description && <p class="post-summary-description">{data.description}</p>}
     {data.categories.length > 0 && (
-      <p class="post-summary-labels">카테고리: {data.categories.map((category, index) => (
+      <p class="post-summary-labels">Categories: {data.categories.map((category, index) => (
         <>{index > 0 && ', '}<a href={labelHref('categories', category)}>{category}</a></>
       ))}</p>
     )}
     {data.tags.length > 0 && (
-      <p class="post-summary-labels">태그: {data.tags.map((tag, index) => (
+      <p class="post-summary-labels">Tags: {data.tags.map((tag, index) => (
         <>{index > 0 && ', '}<a href={labelHref('tags', tag)} rel="tag">{tag}</a></>
       ))}</p>
     )}

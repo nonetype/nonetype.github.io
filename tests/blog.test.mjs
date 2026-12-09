@@ -81,6 +81,16 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   `);
   await writeFile(path.join(posts, 'private.md'),
     '---\ntitle: 비공개 글\ndate: 2026-03-01\nupdated: "2026-03-01"\ntags: [Markdown, 초안전용]\ncategories: [개발 노트, 초안분류]\ndraft: true\n---\n초안입니다. 관측소 내부 기록입니다.\n');
+  await t.test('declares English in the default page and feed metadata', async () => {
+    rebuild();
+    const document = parse(await html('index.html'));
+    const head = querySelector(document, 'head');
+    assert.equal(querySelector(document, 'html').attributes.lang, 'en');
+    assert.equal(querySelector(head, 'meta[property="og:locale"]').attributes.content, 'en_US');
+    assert.equal(structuredData(head).inLanguage, 'en');
+    assert.equal((await readFeed()).channel.language, 'en');
+  });
+
   for (const lang of ['x-blog', 'und']) {
     await configureSite({ lang, socialLinks: [] });
     rebuild();
@@ -93,12 +103,12 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.equal((await readFeed()).channel.item, undefined);
   const empty = await html('index.html');
   assert.match(empty, /<main\b/);
-  assert.match(empty, /아직 공개한 글이 없습니다\./);
+  assert.match(empty, /No posts yet\./);
   assert.equal(querySelector(parse(empty), 'main ul'), undefined);
-  assert.doesNotMatch(empty, /aria-label="글 목록 페이지"|비공개 글/);
+  assert.doesNotMatch(empty, /aria-label="Post pagination"|비공개 글/);
   await assert.rejects(html('posts/private/index.html'), { code: 'ENOENT' });
   const emptySearch = await html('search/index.html');
-  assert.match(emptySearch, /아직 공개한 글이 없습니다/);
+  assert.match(emptySearch, /No posts yet/);
   const emptySearchDocument = parse(emptySearch);
   assert.equal(querySelector(emptySearchDocument, 'input[type="search"]'), undefined);
   const modules = (doc) => querySelectorAll(doc, 'script[type="module"]').map((script) =>
@@ -106,13 +116,13 @@ test('Markdown files become published posts and paginated HTML', async (t) => {
   assert.deepEqual(modules(emptySearchDocument), modules(parse(empty)), 'empty search needs only shared page scripts');
   await assert.rejects(html('pagefind/pagefind.js'), { code: 'ENOENT' });
   const emptyArchive = await html('archive/index.html');
-  assert.match(emptyArchive, /아직 공개한 글이 없습니다\./);
+  assert.match(emptyArchive, /No posts yet\./);
   assert.doesNotMatch(emptyArchive, /<h[23]\b|href="\/posts\//);
   const emptyTags = await html('tags/index.html');
-  assert.match(emptyTags, /태그가 없습니다/);
+  assert.match(emptyTags, /No posts have tags yet/);
   assert.doesNotMatch(emptyTags, /초안전용|Markdown/);
   const emptyCategories = await html('categories/index.html');
-  assert.match(emptyCategories, /카테고리가 없습니다/);
+  assert.match(emptyCategories, /No posts have categories yet/);
   assert.doesNotMatch(emptyCategories, /초안분류|개발 노트/);
 
   await writeFile(path.join(root, 'src/content/about.md'), `---
@@ -158,8 +168,8 @@ a + b
   assert.equal(feedHref(parse(single)), `${previewSite}/rss.xml`);
   assert.equal((await readFeed()).channel.item.link, `${previewSite}/posts/revised/`);
   assert.match(single, /href="\/posts\/revised\/"/);
-  assert.doesNotMatch(single, /aria-label="글 목록 페이지"|아직 공개한 글이 없습니다/);
-  assert.doesNotMatch(await html('posts/revised/index.html'), /목차|관련 글|비공개 글/);
+  assert.doesNotMatch(single, /aria-label="Post pagination"|No posts yet/);
+  assert.doesNotMatch(await html('posts/revised/index.html'), /Table of contents|Related posts|비공개 글/);
 
   await t.test('advertises the sitemap of published pages through robots.txt', async () => {
     const robots = await html('robots.txt');
@@ -274,14 +284,14 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
   await t.test('shows page numbers and links only to adjacent pages', () => {
     for (const [index, page] of [home, second, third, last].entries()) {
-      assert.match(page, /aria-label="글 목록 페이지"/);
+      assert.match(page, /aria-label="Post pagination"/);
       assert.ok(page.includes(`${index + 1} / 4`));
     }
     assert.doesNotMatch(home, /rel="prev"/);
-    assert.match(home, /href="\/2\/" rel="next">다음 페이지/);
-    assert.match(second, /href="\/" rel="prev">이전 페이지/);
-    assert.match(second, /href="\/3\/" rel="next">다음 페이지/);
-    assert.match(last, /href="\/3\/" rel="prev">이전 페이지/);
+    assert.match(home, /href="\/2\/" rel="next">Next page/);
+    assert.match(second, /href="\/" rel="prev">Previous page/);
+    assert.match(second, /href="\/3\/" rel="next">Next page/);
+    assert.match(last, /href="\/3\/" rel="prev">Previous page/);
     assert.doesNotMatch(last, /rel="next"/);
   });
   const article = await html('posts/notes/recent/index.html');
@@ -292,16 +302,16 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     const header = querySelector(parse(article), 'article header');
     assert.ok(header);
     const text = textContent(header).replace(/\s+/g, ' ');
-    assert.match(text, /발행일:?\s+2026-02-01/);
-    assert.match(text, /수정일:?\s+2026-02-10/);
-    assert.match(text, /읽기 소요 시간:?\s+약 2분/);
+    assert.match(text, /Published:?\s+2026-02-01/);
+    assert.match(text, /Updated:?\s+2026-02-10/);
+    assert.match(textContent(querySelector(header, '.post-timing')), /Estimated reading time:\s+2 min\b/);
     assert.deepEqual(querySelectorAll(header, 'time').map((time) =>
       [time.attributes.datetime, textContent(time).trim()]), [
       ['2026-02-01', '2026-02-01'], ['2026-02-10', '2026-02-10'],
     ]);
     for (const [path, label, names] of [
-      ['categories', '카테고리', ['개발 노트', 'Dev']],
-      ['tags', '태그', ['Markdown', 'Astro', 'astro']],
+      ['categories', 'Categories', ['개발 노트', 'Dev']],
+      ['tags', 'Tags', ['Markdown', 'Astro', 'astro']],
     ]) {
       assert.ok(text.includes(label), label);
       assert.deepEqual(querySelectorAll(header, `a[href^="/${path}/"]`).map((link) =>
@@ -314,20 +324,19 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const page = parse(await html(`posts/${slug}/index.html`));
       const header = querySelector(page, 'article header');
       assert.ok(header, slug);
-      const text = textContent(header).replace(/\s+/g, ' ');
-      assert.match(text, /읽기 소요 시간:?\s+약 1분/, slug);
-      if (slug === 'old') assert.doesNotMatch(text, /수정일|카테고리|태그/);
+      assert.match(textContent(querySelector(header, '.post-timing')), /Estimated reading time:\s+1 min\b/, slug);
+      if (slug === 'old') assert.doesNotMatch(textContent(header), /Updated|Categories|Tags/);
     }
     for (const page of [home, await html('archive/index.html')]) {
       const list = querySelector(parse(page), 'main');
       assert.ok(list);
-      assert.doesNotMatch(textContent(list), /발행일|수정일|읽기 소요 시간|약\s+\d+분/);
+      assert.doesNotMatch(textContent(list), /Published|Updated|Estimated reading time|\b\d+ min\b/);
     }
   });
 
   await t.test('nests the contents and links each entry and permalink to the same heading', () => {
     const page = parse(article);
-    const contents = querySelector(page, 'nav[aria-label="목차"]');
+    const contents = querySelector(page, 'nav[aria-label="Table of contents"]');
     assert.ok(contents, 'a post with headings must show a table of contents');
     const links = querySelectorAll(contents, 'a');
     const outline = links.map((link) => {
@@ -358,14 +367,14 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(decodeURIComponent(href), `#${id}`);
       assert.equal(targets.filter((node) => node.attributes.id === id).length, 1, id);
       assert.ok(permalinks.some(({ attributes }) => decodeURIComponent(attributes.href) === `#${id}` &&
-        attributes['aria-label'] === `${outline[i][1]} 고유 링크`), id);
+        attributes['aria-label'] === `Permalink to ${outline[i][1]}`), id);
     }
     assert.match(article, /<a href="\/about\/"[^>]*>설정<\/a>/);
   });
 
   await t.test('opens the standalone Markdown profile from the main menu', async () => {
     for (const page of [home, article]) {
-      assert.match(page, /href="\/about\/"[^>]*>작성자 소개<\/a>/);
+      assert.match(page, /href="\/about\/"[^>]*>About<\/a>/);
     }
     const about = await html('about/index.html');
     assert.match(about, /<title>작성자 노트 \| 테스트 블로그<\/title>/);
@@ -374,7 +383,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.match(about, /<strong>테스트 작성자<\/strong>/);
     assert.match(about, /<li>연륜연대학<\/li>/);
     assert.deepEqual(querySelectorAll(parse(about), 'figcaption').map(textContent), ['plaintext']);
-    assert.doesNotMatch(about, /목차|href="#연구-분야"/);
+    assert.doesNotMatch(about, /Table of contents|href="#연구-분야"/);
     assert.match(about, /href="https:\/\/social\.example\.test\/researcher"[^>]*>연구자 프로필<\/a>/);
   });
 
@@ -411,13 +420,13 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   await t.test('publishes page-specific metadata, social cards, and JSON-LD in the static head', async () => {
     const image = 'https://blog.example.test/social-card.png?edition=2';
     for (const [pathname, title, description, type] of [
-      ['/', '글 목록', '사이트 기본 설명', 'WebSite'],
-      ['/2/', '글 목록 · 2페이지', '사이트 기본 설명', 'WebPage'],
+      ['/', 'Posts', '사이트 기본 설명', 'WebSite'],
+      ['/2/', 'Posts · Page 2', '사이트 기본 설명', 'WebPage'],
       ['/about/', '작성자 노트', '연구 활동 소개', 'WebPage'],
-      ['/search/', '글 검색', '사이트 기본 설명', 'WebPage'],
-      ['/archive/', '아카이브', '사이트 기본 설명', 'WebPage'],
-      ['/tags/Markdown/2/', '태그: Markdown · 2페이지', '사이트 기본 설명', 'WebPage'],
-      ['/categories/개발 노트/2/', '카테고리: 개발 노트 · 2페이지', '사이트 기본 설명', 'WebPage'],
+      ['/search/', 'Search posts', '사이트 기본 설명', 'WebPage'],
+      ['/archive/', 'Archive', '사이트 기본 설명', 'WebPage'],
+      ['/tags/Markdown/2/', 'Tag: Markdown · Page 2', '사이트 기본 설명', 'WebPage'],
+      ['/categories/개발 노트/2/', 'Category: 개발 노트 · Page 2', '사이트 기본 설명', 'WebPage'],
       ['/posts/notes/recent/', '최신 글', '최신 글 요약', 'BlogPosting'],
     ]) {
       const head = querySelector(parse(await html(`${pathname.slice(1)}index.html`)), 'head');
@@ -545,7 +554,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const context = await browser.newContext({ colorScheme: 'light' });
       t.after(() => context.close());
       const home = await context.newPage();
-      const picker = (view) => view.getByRole('combobox', { name: '화면 테마' });
+      const picker = (view) => view.getByRole('combobox', { name: 'Theme' });
       await home.goto(origin);
       assert.equal(await picker(home).count(), 1);
       assert.equal(await picker(home).inputValue(), 'system');
@@ -554,9 +563,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const dark = await paperColor(home);
       assert.notEqual(dark, light);
 
-      await picker(home).selectOption({ label: '라이트' });
+      await picker(home).selectOption({ label: 'Light' });
       assert.equal(await paperColor(home), light);
-      await picker(home).selectOption({ label: '다크' });
+      await picker(home).selectOption({ label: 'Dark' });
       await home.emulateMedia({ colorScheme: 'light' });
       assert.equal(await paperColor(home), dark);
 
@@ -566,10 +575,10 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.equal(await paperColor(search), dark);
       const fieldColor = () => search.getByRole('searchbox').evaluate((field) => getComputedStyle(field).backgroundColor);
       const darkField = await fieldColor();
-      await picker(search).selectOption({ label: '시스템' });
+      await picker(search).selectOption({ label: 'System' });
       assert.equal(await paperColor(search), light);
       assert.notEqual(await fieldColor(), darkField);
-      await picker(home).getByRole('option', { name: '시스템', selected: true }).waitFor({ state: 'attached' });
+      await picker(home).getByRole('option', { name: 'System', selected: true }).waitFor({ state: 'attached' });
       assert.equal(await paperColor(home), light);
       await search.reload();
       assert.equal(await picker(search).inputValue(), 'system');
@@ -581,7 +590,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const reader = await browser.newPage({ javaScriptEnabled: false, colorScheme: 'dark' });
       t.after(() => reader.close());
       await reader.goto(origin);
-      assert.equal(await reader.getByRole('combobox', { name: '화면 테마' }).count(), 0);
+      assert.equal(await reader.getByRole('combobox', { name: 'Theme' }).count(), 0);
       const dark = await paperColor(reader);
       await reader.emulateMedia({ colorScheme: 'light' });
       const light = await paperColor(reader);
@@ -597,9 +606,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         });
       });
       await restricted.goto(origin);
-      const picker = restricted.getByRole('combobox', { name: '화면 테마' });
+      const picker = restricted.getByRole('combobox', { name: 'Theme' });
       assert.equal(await picker.inputValue(), 'system');
-      await picker.selectOption({ label: '다크' });
+      await picker.selectOption({ label: 'Dark' });
       assert.equal(await paperColor(restricted), dark);
       assert.deepEqual(errors, []);
     });
@@ -703,7 +712,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const input = search.getByRole('searchbox');
       await Promise.all([view.waitForRequest('**/search-fixture/slow/0'), input.fill('slow')]);
       await input.fill('many');
-      const status = search.getByRole('status').filter({ hasText: 'many에 대한 결과 17건' });
+      const status = search.getByRole('status').filter({ hasText: '17 results for "many"' });
       await status.waitFor();
       const initial = await search.getByRole('link').count();
       assert.ok(initial > 0 && initial < 17);
@@ -712,7 +721,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const slowResponse = view.waitForResponse('**/search-fixture/slow/0');
       release.resolve();
       await (await slowResponse).finished();
-      await search.getByRole('button', { name: '결과 더 보기' }).press('Enter');
+      await search.getByRole('button', { name: 'Show more results' }).press('Enter');
       const next = search.getByRole('link', { name: `many ${initial}`, exact: true });
       await next.waitFor();
       assert.ok(await next.evaluate((el) => el === document.activeElement));
@@ -736,7 +745,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
 
       const query = 'qzxunmatchable'.repeat(8);
       await input.fill(query);
-      const summary = view.getByRole('status').filter({ hasText: `${query}에 대한 결과 0건` });
+      const summary = view.getByRole('status').filter({ hasText: `0 results for "${query}"` });
       assert.ok(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth), 'the search term fits the summary');
     });
 
@@ -771,7 +780,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const reader = await browser.newPage({ viewport: { width: 1280, height }, javaScriptEnabled: false });
       t.after(() => reader.close());
       await reader.goto(new URL('posts/winter-note/', origin).href);
-      const outline = reader.getByRole('navigation', { name: '목차' });
+      const outline = reader.getByRole('navigation', { name: 'Table of contents' });
       const prose = reader.locator('article .prose');
       const contents = await outline.boundingBox();
       const body = await prose.boundingBox();
@@ -787,7 +796,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.ok(await heading.count(), 'the heading name excludes the permalink');
       assert.ok(await heading.evaluate((el) => el.matches(':focus-visible')));
       await reader.keyboard.press('Tab');
-      assert.ok(await prose.getByRole('link', { name: '21일차 관측 기록 고유 링크' }).evaluate((el) => el === document.activeElement));
+      assert.ok(await prose.getByRole('link', { name: 'Permalink to 21일차 관측 기록' }).evaluate((el) => el === document.activeElement));
       const target = await heading.boundingBox();
       assert.ok(target.y >= 0 && target.y + target.height <= height);
 
@@ -803,7 +812,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const narrowBody = await prose.boundingBox();
       assert.ok(narrowOutline.y + narrowOutline.height <= narrowBody.y, 'the narrow outline precedes the body');
       assert.ok(narrowOutline.height < height / 2, 'a long outline leaves room to start reading');
-      const toggle = outline.getByText('목차', { exact: true });
+      const toggle = outline.getByText('Table of contents', { exact: true });
       await toggle.press('Enter');
       assert.equal(await outline.getByRole('link').count(), 0, 'the reader can fold the outline');
       await toggle.press('Enter');
@@ -834,7 +843,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     await t.test('places the author sidebar beside wide posts and below narrow posts', async (t) => {
       const bounds = async (view) => {
         const main = await view.getByRole('main').boundingBox();
-        const aside = await view.getByRole('complementary', { name: '작성자 정보' }).boundingBox();
+        const aside = await view.getByRole('complementary', { name: 'Author information' }).boundingBox();
         assert.ok(main && aside);
         return { main, aside };
       };
@@ -866,7 +875,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     });
 
     await t.test('copies only the chosen block with its original spacing', async () => {
-      const blocks = page.getByRole('figure').filter({ has: page.getByRole('button', { name: '코드 복사' }) });
+      const blocks = page.getByRole('figure').filter({ has: page.getByRole('button', { name: 'Copy code' }) });
       const snippets = [
         observationCode,
         '  북쪽 <능선> & 계곡\n\n    14 cm\n',
@@ -877,7 +886,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
         const block = blocks.nth(i);
         await block.getByRole('button').press('Enter');
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), snippet);
-        await block.getByRole('status').filter({ hasText: '복사했습니다.' }).waitFor();
+        await block.getByRole('status').filter({ hasText: 'Copied.' }).waitFor();
       }
     });
 
@@ -905,18 +914,18 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     });
   });
 
-  await t.test('serves a Korean 404 page with the main menu and a link home', async () => {
+  await t.test('serves an English 404 page with the main menu and a link home', async () => {
     const response = await fetch(new URL('/posts/notes/missing-post/', origin), { redirect: 'manual' });
     assert.equal(response.status, 404);
     const page = await response.text();
     assert.match(page, /<title>404[^<]* \| 테스트 블로그<\/title>/);
-    assert.match(page, /<nav\b[^>]*aria-label="주 메뉴"/);
-    assert.match(page, /<h1\b[^>]*>[^<]*페이지를 찾을 수 없습니다<\/h1>/);
-    assert.match(page, /href="\/"[^>]*>홈으로 돌아가기<\/a>/);
+    assert.match(page, /<nav\b[^>]*aria-label="Main menu"/);
+    assert.match(page, /<h1\b[^>]*>[^<]*Page not found<\/h1>/);
+    assert.match(page, /href="\/"[^>]*>Back to home<\/a>/);
   });
 
   await t.test('finds published posts by Korean and English words in titles and bodies', async (t) => {
-    assert.match(home, /href="\/search\/"[^>]*>[^<]*검색/);
+    assert.match(home, /href="\/search\/"[^>]*>[^<]*Search/);
 
     await t.test('prerenders the labeled searchbox without linking Pagefind assets', async () => {
       const response = await fetch(new URL('search/', origin));
@@ -926,7 +935,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       assert.ok(search);
       const input = querySelector(search, 'input[type="search"]');
       assert.ok(input?.attributes.id);
-      assert.equal(textContent(querySelector(search, `label[for="${input.attributes.id}"]`)), '사이트 검색');
+      assert.equal(textContent(querySelector(search, `label[for="${input.attributes.id}"]`)), 'Search the blog');
       assert.ok(querySelector(search, '[role="status"]'));
       assert.ok(page.trimEnd().endsWith('</html>'), 'search scripts must be inside the document');
       assert.doesNotMatch(page, /\b(?:src|href)="\/pagefind\//);
@@ -945,13 +954,13 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       ['station', [['/posts/winter-note/', '한겨울 기록']]],
       ['비공개', []],
       ['초안입니다', []],
-      ['아카이브', []],
-      ['목차', []],
+      ['Archive', []],
+      ['Table of contents', []],
       ['plaintext', []],
       ['연륜연대학', []],
       ['요약', []],
-      ['발행일', []],
-      ['읽기 소요 시간', []],
+      ['Published', []],
+      ['Estimated reading time', []],
     ]) {
       const { results } = await pagefind.search(term);
       const matches = await Promise.all(results.map((result) => result.data()));
@@ -961,18 +970,18 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   });
 
   await t.test('archives all published posts by publication year and month on one page', async () => {
-    assert.match(home, /href="\/archive\/"[^>]*>아카이브<\/a>/);
+    assert.match(home, /href="\/archive\/"[^>]*>Archive<\/a>/);
     const archive = await html('archive/index.html');
-    assert.match(archive, /<h1\b[^>]*>아카이브<\/h1>/);
+    assert.match(archive, /<h1\b[^>]*>Archive<\/h1>/);
     assert.match(archive, /<time datetime="2025-02-01">2025-02-01<\/time>/);
     assert.match(archive, /href="\/posts\/revised\/"[^>]*>최근에 수정한 글<\/a>/);
-    assert.doesNotMatch(archive, /비공개 글|아직 공개한 글이 없습니다|aria-label="글 목록 페이지"/);
-    assert.doesNotMatch(archive, /최신 글 요약|카테고리: |rel="tag"/);
+    assert.doesNotMatch(archive, /비공개 글|No posts yet|aria-label="Post pagination"/);
+    assert.doesNotMatch(archive, /최신 글 요약|Categories: |rel="tag"/);
     const outline = [...archive.matchAll(/<h[23]\b[^>]*>([^<]+)<\/h[23]>|href="(\/posts\/[^"]+\/)"/g)]
       .map(([, heading, href]) => heading ?? href);
     assert.deepEqual(outline, [
-      '2026년', '2월', '/posts/notes/recent/', '1월', '/posts/old/',
-      '2025년', '2월', '/posts/winter-note/', '/posts/revised/',
+      '2026', 'February', '/posts/notes/recent/', 'January', '/posts/old/',
+      '2025', 'February', '/posts/winter-note/', '/posts/revised/',
     ]);
   });
 
@@ -983,7 +992,8 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     assert.doesNotMatch(index, /초안전용/);
     await assert.rejects(html('tags/초안전용/index.html'), { code: 'ENOENT' });
 
-    assert.match(index, /Markdown<\/a>[^<]*\b2개/);
+    assert.match(index, /Markdown<\/a>[^<]*\b2 posts\b/);
+    assert.match(index, /C\+\+<\/a>[^<]*\b1 post\b/);
     assert.match(index, /href="\/tags\/C\+\+\/"/);
     const links = [...index.matchAll(/<a href="(\/tags\/[^"]+\/)"[^>]*>([^<]+)<\/a>/g)];
     assert.deepEqual(links.map(([, , tag]) => tag),
@@ -1018,8 +1028,9 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   await t.test('links categories to matching published posts in publication order', async () => {
     const index = await html('categories/index.html');
     const revised = await html('posts/revised/index.html');
-    assert.match(home, /href="\/categories\/">카테고리 목록</);
-    assert.match(index, /개발 노트<\/a>[^<]*\b2개/);
+    assert.match(home, /href="\/categories\/">Categories</);
+    assert.match(index, /개발 노트<\/a>[^<]*\b2 posts\b/);
+    assert.match(index, /Dev<\/a>[^<]*\b1 post\b/);
     assert.doesNotMatch(index, /초안분류/);
     await assert.rejects(html('categories/초안분류/index.html'), { code: 'ENOENT' });
 
@@ -1030,7 +1041,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const pathname = decodeURIComponent(href);
       assert.match(pathname, /^\/categories\/[^/?#]+\/$/);
       const page = await html(`${pathname.slice(1)}index.html`);
-      assert.ok(page.includes(`<h1>카테고리: ${name}</h1>`), href);
+      assert.ok(page.includes(`<h1>Category: ${name}</h1>`), href);
       const onRecent = name === '개발 노트' || name === 'Dev';
       assert.deepEqual(postLinks(page), [onRecent ? '/posts/notes/recent/' : '/posts/revised/']);
       assert.ok((onRecent ? article : revised).includes(`href="${href}"`), href);
@@ -1075,24 +1086,24 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       const document = parse(page);
       assert.equal(feedHref(document), 'https://blog.example.test/rss.xml');
       assert.ok(querySelector(document, 'a[href="#main"]') && querySelector(document, 'main#main'));
-      const menu = querySelector(document, 'header nav[aria-label="주 메뉴"]');
+      const menu = querySelector(document, 'header nav[aria-label="Main menu"]');
       assert.ok(menu);
       const current = querySelectorAll(menu, 'a[aria-current="page"]').map((link) => link.attributes.href);
       assert.deepEqual(current, ['/', '/about/'].includes(pathname) ? [pathname] : []);
       assert.deepEqual(querySelectorAll(menu, 'a').map(linkPair), [
-        ['/', '테스트 블로그'], ['/tags/', '태그 목록'], ['/categories/', '카테고리 목록'],
-        ['/archive/', '아카이브'], ['/search/', '검색'], ['/about/', '작성자 소개'],
+        ['/', '테스트 블로그'], ['/tags/', 'Tags'], ['/categories/', 'Categories'],
+        ['/archive/', 'Archive'], ['/search/', 'Search'], ['/about/', 'About'],
       ]);
       const author = querySelector(document, 'aside a[href="/about/"]');
       assert.ok(author);
       assert.equal(textContent(author), '테스트 작성자');
-      const social = querySelector(document, 'footer nav[aria-label="소셜 링크"]');
+      const social = querySelector(document, 'footer nav[aria-label="Social links"]');
       assert.ok(social);
       assert.deepEqual(querySelectorAll(social, 'a[rel="me"]').map(linkPair), [
         ['https://code.example.test/me', '코드'], ['https://social.example.test/@writer', '프로필'],
       ]);
     }
-    assert.match(home, /<title>글 목록 \| 테스트 블로그<\/title>/);
+    assert.match(home, /<title>Posts \| 테스트 블로그<\/title>/);
     assert.match(home, /<p>사이트 기본 설명<\/p>/);
     assert.match(home, /<meta name="description" content="사이트 기본 설명">/);
     assert.match(article, /<meta name="description" content="최신 글 요약">/);
@@ -1121,7 +1132,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
     rebuild();
 
     const recent = await html('posts/notes/recent/index.html');
-    const related = recent.match(/<h2\b[^>]*>관련 글<\/h2>[\s\S]*?<\/ul>/)?.[0];
+    const related = recent.match(/<h2\b[^>]*>Related posts<\/h2>[\s\S]*?<\/ul>/)?.[0];
     assert.ok(related, 'a post with matches must show a related list');
     assert.deepEqual([...related.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => m.slice(1)), [
       ['/posts/revised/', '최근에 수정한 글'],
@@ -1129,7 +1140,7 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
       ['/posts/notes/tag-match/', 'notes/tag-match'],
     ]);
     for (const id of ['old', 'cross-field']) {
-      assert.doesNotMatch(await html(`posts/${id}/index.html`), /관련 글/, id);
+      assert.doesNotMatch(await html(`posts/${id}/index.html`), /Related posts/, id);
     }
   });
 
