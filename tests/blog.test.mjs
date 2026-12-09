@@ -202,7 +202,12 @@ a + b
   await writeFile(path.join(posts, 'revised.md'),
     `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
   const previewSite = 'https://preview.example.test';
+  const layout = path.join(root, 'src/layouts/Layout.astro');
+  const originalLayout = await readFile(layout, 'utf8');
+  const organization = '<script type="application/ld+json" is:inline>{"@type":"Organization"}</script>';
+  await writeFile(layout, originalLayout.replace('<head>', `<head>${organization}`));
   rebuild('--site', previewSite);
+  await writeFile(layout, originalLayout);
   const single = await html('index.html');
   assert.equal(feedHref(parse(single)), `${previewSite}/rss.xml`);
   assert.equal((await readFeed()).channel.item.link, `${previewSite}/posts/revised/`);
@@ -210,29 +215,46 @@ a + b
   assert.doesNotMatch(single, /aria-label="Post pagination"|No posts yet/);
   assert.doesNotMatch(await html('posts/revised/index.html'), /Table of contents|Related posts|비공개 글/);
 
-  await t.test('advertises the sitemap of published pages through robots.txt', async () => {
+  async function readSitemapDates(siteUrl) {
     const robots = await html('robots.txt');
     assert.match(robots, /^User-agent: \*$/m);
     assert.match(robots, /^Allow: \/$/m);
     const indexUrl = robots.match(/^Sitemap: (\S+)$/m)?.[1];
-    assert.equal(indexUrl, `${previewSite}/sitemap-index.xml`);
+    assert.equal(indexUrl, `${siteUrl}/sitemap-index.xml`);
+
+    const published = [];
+    for await (const file of glob(['**/index.html', '404.html'], { cwd: dist })) {
+      const head = querySelector(parse(await html(file)), 'head');
+      const links = querySelectorAll(head, 'link[rel="sitemap"]');
+      assert.deepEqual(links.map((link) => link.attributes.href), [indexUrl], file);
+      if (file !== '404.html') published.push(querySelector(head, 'link[rel="canonical"]').attributes.href);
+    }
 
     const xml = new XMLParser({ isArray: (name) => name === 'sitemap' || name === 'url' });
     const readSitemap = async (url) => {
       const { origin, pathname } = new URL(url);
-      assert.equal(origin, previewSite);
+      assert.equal(origin, siteUrl);
       return xml.parse(await html(pathname.slice(1)));
     };
     const { sitemapindex } = await readSitemap(indexUrl);
-    const listed = [];
+    const entries = [];
     for (const { loc } of sitemapindex.sitemap) {
       const { urlset } = await readSitemap(loc);
-      listed.push(...urlset.url.map(({ loc }) => loc));
+      entries.push(...urlset.url);
     }
-    assert.deepEqual(listed.filter((url) => new URL(url).pathname.startsWith('/posts/')), [`${previewSite}/posts/revised/`]);
-    const published = await Array.fromAsync(glob('**/index.html', { cwd: dist }),
-      async (file) => querySelector(parse(await html(file)), 'link[rel="canonical"]').attributes.href);
-    assert.deepEqual(listed.sort(), published.sort());
+
+    assert.deepEqual(entries.map(({ loc }) => loc).sort(), published.sort());
+    const dated = entries.filter((entry) => 'lastmod' in entry);
+    return Object.fromEntries(dated.map(({ loc, lastmod }) => [loc, lastmod]));
+  }
+
+  await t.test('advertises the sitemap and post update date under --site despite another JSON-LD block', async () => {
+    const article = parse(await html('posts/revised/index.html'));
+    const firstSchema = querySelector(article, 'head > script[type="application/ld+json"]');
+    assert.equal(JSON.parse(textContent(firstSchema))['@type'], 'Organization');
+    assert.deepEqual(await readSitemapDates(previewSite), {
+      [`${previewSite}/posts/revised/`]: '2026-02-20T00:00:00.000Z',
+    });
   });
 
   const almanacTitle = '이전 글 Almanac · ReadableStreamDefaultController.desiredSize 살펴보기';
@@ -244,7 +266,7 @@ a + b
   await cp(publicScreenshotSource, path.join(root, 'public/fixed-screenshot.png'));
   await appendFile(path.join(posts, 'winter-note.md'), Array.from({ length: 28 }, (_, index) =>
     `\n## ${index + 1}일차 관측 기록\n\n북쪽 능선과 남쪽 계곡에서 잰 눈의 깊이를 비교했습니다.\n`).join(''));
-  await writeFile(path.join(posts, 'notes/recent.md'),
+  await writeFile(path.join(posts, 'notes/Recent.md'),
     `---
 title: 최신 글
 date: "2026-02-01"
@@ -302,6 +324,16 @@ ${'눈길 기록 '.repeat(100).trimEnd()}
   assert.doesNotMatch(home, /이전 글|비공개 글/);
   assert.match(second, /href="\/posts\/old\/"/);
   assert.doesNotMatch(second, /최신 글|비공개 글/);
+
+  await t.test('keeps only explicit public post update dates across identical sitemap builds', async () => {
+    const dates = await readSitemapDates(blogUrl);
+    assert.deepEqual(dates, {
+      [`${blogUrl}/posts/notes/recent/`]: '2026-02-10T00:00:00.000Z',
+      [`${blogUrl}/posts/revised/`]: '2026-02-20T00:00:00.000Z',
+    });
+    rebuild();
+    assert.deepEqual(await readSitemapDates(blogUrl), dates);
+  });
 
   const publishedPaths = ['/posts/notes/recent/', '/posts/old/', '/posts/winter-note/', '/posts/revised/'];
   await t.test('generates a detail page for every published post and none for drafts', async () => {
