@@ -322,16 +322,15 @@ npm run preview
 
 ### GitHub Pages로 전환하기
 
-Jekyll에서 이전한다면 기존 `master`나 `gh-pages`를 덮어쓰지 않는 별도 브랜치에서
-준비하세요. 기존 글과 이미지가 `nonetype.kr`의 원래 주소에서 열릴 준비가 될 때까지
-`ASTRO_PAGES_BRANCH`를 비워 두세요.
+이 블로그는 Astro에서 새로 작성하는 글만 발행합니다. 첫 게시를 준비하는 동안에는
+`ASTRO_PAGES_BRANCH`를 비워 두고, 아래 설정과 로컬 검증을 마친 뒤에 지정하세요.
 
 1.  배포할 소스를 로컬에서 `npm run verify`로 검증하세요.
 2.  [src/site.ts](src/site.ts)의 `url`을 배포 주소에 맞추세요.
     GitHub 기본 주소는 `https://nonetype.github.io`, 기존 맞춤 도메인은 `https://nonetype.kr`입니다.
     두 주소 모두 사용자 사이트이므로 저장소 이름을 `base`에 붙이지 않습니다.
-3.  기존 Jekyll 배포가 있다면 중지하세요. **Settings > Pages > Source**에서
-    **GitHub Actions**를 선택하세요. **Custom domain**을 앞에서 고른 주소에 맞추세요.
+3.  **Settings > Pages > Source**에서 **GitHub Actions**를 선택하고, 같은 Pages 사이트에
+    다른 워크플로가 중복으로 게시하지 않는지 확인하세요. **Custom domain**을 앞에서 고른 주소에 맞추세요.
     `github.io` 주소만 사용하려면 기존 맞춤 도메인을 해제하세요.
 4.  새 소스가 저장소의 기본 브랜치에 있는지 확인하세요.
     **Settings > Environments > github-pages**에서 기본 브랜치만 배포하도록 허용하세요.
