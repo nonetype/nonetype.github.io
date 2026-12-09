@@ -1,6 +1,7 @@
 interface SiteConfig {
   name: string;
   description: string;
+  homeMetadata: { title: string; description: string };
   lang: string;
   url: string;
   author: string;
@@ -13,6 +14,10 @@ interface SiteConfig {
 export const site: Readonly<SiteConfig> = {
   name: 'nonetype',
   description: 'I write about what I learn while coding and how I solve problems.',
+  homeMetadata: {
+    title: 'Security research notes',
+    description: 'Wonyoung Jung writes about fuzzing, binary analysis, and how software vulnerabilities arise.',
+  },
   lang: 'en',
   url: 'https://nonetype.github.io',
   author: 'nonetype',

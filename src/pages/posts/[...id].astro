@@ -27,7 +27,7 @@ const wordCount = post.body?.match(/\S+/g)?.length ?? 0;
 const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
 ---
 
-<Layout post={post.data}>
+<Layout {post}>
   <article class:list={['post-reading', { 'with-rail': headings.length > 2 }]}>
     <header>
       <h1 data-pagefind-body="" data-pagefind-meta="title">{title}</h1>
