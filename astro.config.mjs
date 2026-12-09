@@ -1,15 +1,40 @@
-import { glob, unlink } from 'node:fs/promises';
+import { glob, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import * as pagefind from 'pagefind';
+import { parse } from 'ultrahtml';
+import { querySelector } from 'ultrahtml/selector';
 import { postMarkdown, shikiConfig } from './src/lib/post-markdown.ts';
 import { site } from './src/site.ts';
 
 const RENDERER_URL_MODULE = 'virtual:constellation-renderer-url';
 const RESOLVED_RENDERER_URL_MODULE = `\0${RENDERER_URL_MODULE}`;
 const RENDERER_PATH = 'src/lib/constellation-animation.ts';
+
+function sitemapWithPostDates() {
+  const updatedByUrl = new Map();
+  return [{
+    name: 'post-sitemap-dates',
+    hooks: {
+      'astro:build:done': async ({ assets }) => {
+        updatedByUrl.clear();
+        for (const file of assets.get('/posts/[...id]') ?? []) {
+          const document = parse(await readFile(file, 'utf8'));
+          const script = querySelector(document, 'head > script[type="application/ld+json"]');
+          const { url, dateModified } = JSON.parse(script.children[0].value);
+          if (dateModified) updatedByUrl.set(url, dateModified);
+        }
+      },
+    },
+  }, sitemap({
+    serialize(item) {
+      const lastmod = updatedByUrl.get(item.url);
+      return lastmod ? { ...item, lastmod } : item;
+    },
+  })];
+}
 
 export default defineConfig({
   site: site.url,
@@ -37,7 +62,7 @@ export default defineConfig({
     }],
   },
   markdown: { processor: postMarkdown, shikiConfig },
-  integrations: [sitemap(), {
+  integrations: [...sitemapWithPostDates(), {
     name: 'pagefind',
     hooks: {
       'astro:build:done': async ({ dir }) => {
