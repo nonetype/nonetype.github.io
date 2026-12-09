@@ -7,6 +7,7 @@ interface SiteConfig {
   socialImage: { path: string; alt: string };
   socialLinks: ReadonlyArray<{ label: string; href: string }>;
   pageSize: number;
+  postLinkPrefetch?: 'hover';
 }
 
 export const site: Readonly<SiteConfig> = {
@@ -18,4 +19,5 @@ export const site: Readonly<SiteConfig> = {
   socialImage: { path: '/social-card.png', alt: 'The name nonetype followed by an underscore cursor in a terminal' },
   socialLinks: [],
   pageSize: 10,
+  postLinkPrefetch: process.env.POST_LINK_PREFETCH === '1' ? 'hover' : undefined,
 };

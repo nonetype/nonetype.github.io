@@ -8,6 +8,7 @@ import Layout from '../../layouts/Layout.astro';
 import { labelHref } from '../../lib/label-url.js';
 import { buildPostOutline } from '../../lib/post-outline';
 import { getPublishedPosts, getRelatedPosts } from '../../lib/posts';
+import { site } from '../../site';
 
 export const getStaticPaths = (async () => {
   const posts = await getPublishedPosts();
@@ -66,7 +67,7 @@ const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
       {relatedPosts.length > 0 && (
         <section>
           <h2>Related posts</h2>
-          <PostList posts={relatedPosts} compact />
+          <PostList posts={relatedPosts} compact prefetch={site.postLinkPrefetch} />
         </section>
       )}
       <p><a href="/">Back to all posts</a></p>

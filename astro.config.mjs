@@ -40,6 +40,7 @@ function sitemapWithPostDates() {
 
 export default defineConfig({
   site: site.url,
+  prefetch: site.postLinkPrefetch !== undefined,
   output: 'static',
   trailingSlash: 'always',
   prerenderConflictBehavior: 'error',
