@@ -40,6 +40,26 @@ export async function testAccessibility(t, browser, origin) {
     assert.ok(await main.getByRole('link', { name: '최신 글' }).evaluate((el) => el.matches(':focus-visible')));
   });
 
+  await t.test('the wordmark cursor blinks unless the reader prefers reduced motion', async (t) => {
+    const page = await browser.newPage({ viewport, javaScriptEnabled: false, reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    await page.goto(origin);
+    const wordmark = page.getByRole('link', { name: '테스트 블로그', exact: true });
+    const opacity = () => wordmark.evaluate((el) => Number(getComputedStyle(el, '::after').opacity));
+    await t.waitFor(async () => {
+      const value = await opacity();
+      assert.ok(value > 0 && value < 0.9, 'the cursor fades');
+    }, { timeout: 5000 });
+    await t.waitFor(async () => assert.equal(await opacity(), 1), { timeout: 5000 });
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.ok(await wordmark.evaluate((el) => {
+      const cursor = getComputedStyle(el, '::after');
+      return cursor.content !== 'none' && cursor.display !== 'none' && cursor.opacity === '1' &&
+        el.getAnimations({ subtree: true }).length === 0;
+    }), 'reduced motion leaves the cursor visible and still');
+  });
+
   await t.test('a reader can scroll a data table and identify completed tasks', async (t) => {
     const page = await browser.newPage({ viewport });
     t.after(() => page.close());
