@@ -4,6 +4,8 @@ import type { ShikiConfig } from 'astro';
 const postsDirectory = new URL('../content/posts/', import.meta.url);
 
 export const shikiConfig: ShikiConfig = {
+  themes: { light: 'github-light', dark: 'github-dark' },
+  defaultColor: false,
   transformers: [{
     name: 'markdown-code-block',
     root(root) {
