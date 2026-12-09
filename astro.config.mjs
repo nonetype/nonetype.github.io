@@ -22,8 +22,10 @@ function sitemapWithPostDates() {
         updatedByUrl.clear();
         for (const file of assets.get('/posts/[...id]') ?? []) {
           const document = parse(await readFile(file, 'utf8'));
-          const script = querySelector(document, 'head > script[type="application/ld+json"]');
-          const { url, dateModified } = JSON.parse(script.children[0].value);
+          const script = querySelector(document, 'head > script[data-page-metadata]');
+          const json = script?.children[0]?.value;
+          if (!json) throw new Error(`Missing structured post metadata in ${fileURLToPath(file)}`);
+          const { url, dateModified } = JSON.parse(json);
           if (dateModified) updatedByUrl.set(url, dateModified);
         }
       },

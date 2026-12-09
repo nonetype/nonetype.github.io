@@ -201,7 +201,12 @@ a + b
   await writeFile(path.join(posts, 'revised.md'),
     `---\ntitle: 최근에 수정한 글\ndate: 2025-02-01\ndescription: ${JSON.stringify(literalDescription)}\nupdated: 2026-02-20\ntags: [Markdown, astro, "개발 노트", "개발 / 노트", "..", "C++", Con]\ncategories: [개발 노트, "문서/기록", dev]\n---\n`);
   const previewSite = 'https://preview.example.test';
+  const layout = path.join(root, 'src/layouts/Layout.astro');
+  const originalLayout = await readFile(layout, 'utf8');
+  const organization = '<script type="application/ld+json" is:inline>{"@type":"Organization"}</script>';
+  await writeFile(layout, originalLayout.replace('<head>', `<head>${organization}`));
   rebuild('--site', previewSite);
+  await writeFile(layout, originalLayout);
   const single = await html('index.html');
   assert.equal(feedHref(parse(single)), `${previewSite}/rss.xml`);
   assert.equal((await readFeed()).channel.item.link, `${previewSite}/posts/revised/`);
@@ -242,7 +247,10 @@ a + b
     return Object.fromEntries(dated.map(({ loc, lastmod }) => [loc, lastmod]));
   }
 
-  await t.test('advertises the sitemap and post update date under --site', async () => {
+  await t.test('advertises the sitemap and post update date under --site despite another JSON-LD block', async () => {
+    const article = parse(await html('posts/revised/index.html'));
+    const firstSchema = querySelector(article, 'head > script[type="application/ld+json"]');
+    assert.equal(JSON.parse(textContent(firstSchema))['@type'], 'Organization');
     assert.deepEqual(await readSitemapDates(previewSite), {
       [`${previewSite}/posts/revised/`]: '2026-02-20T00:00:00.000Z',
     });
