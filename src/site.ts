@@ -19,7 +19,7 @@ export const site: Readonly<SiteConfig> = {
     description: 'Wonyoung Jung writes about fuzzing, binary analysis, and how software vulnerabilities arise.',
   },
   lang: 'en',
-  url: 'https://nonetype.github.io',
+  url: 'https://nonetype.kr',
   author: 'nonetype',
   socialImage: { path: '/social-card.png', alt: 'The name nonetype followed by an underscore cursor in a terminal' },
   socialLinks: [],
