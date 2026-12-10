@@ -55,7 +55,7 @@ constellation-background .constellation-edge {
   26% { opacity: var(--glint-peak); }
 }
 @keyframes constellation-edge {
-  from { opacity: 0; transform: scaleX(0); }
+  from { opacity: 0; scale: 0 1; }
 }
 @keyframes constellation-twinkle {
   0%, 100% { opacity: 1; }
