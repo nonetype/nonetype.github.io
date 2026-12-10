@@ -148,13 +148,17 @@ export async function testConstellations(t, browser, origin) {
         animation.currentTime = 1850;
       }
     });
-    const { data, info: { width, height } } = await sharp(await svg.screenshot())
-      .extractChannel('red').raw().toBuffer({ resolveWithObject: true });
-    const sky = data[0];
-    assert.ok(data.subarray(0, width * Math.floor(height / 5)).every((pixel) => pixel === sky),
-      'unexpected stroke above the Big Dipper during playback');
-    assert.ok(data.some((pixel, i) => i % width === Math.floor(width / 2) && pixel > sky),
-      'the growing connection between Alioth and Megrez should cross the middle of the chart');
+    // Also capture the stroke as painted without its CSS placement on the compositor.
+    const withoutPlacement = '.constellation-edge { translate: none !important; rotate: none !important; }';
+    for (const style of [undefined, withoutPlacement]) {
+      const { data, info: { width, height } } = await sharp(await svg.screenshot({ style }))
+        .extractChannel('red').raw().toBuffer({ resolveWithObject: true });
+      const sky = data[0];
+      assert.ok(data.subarray(0, width * Math.floor(height / 5)).every((pixel) => pixel === sky),
+        'unexpected stroke above the Big Dipper during playback');
+      assert.ok(data.some((pixel, i) => i % width === Math.floor(width / 2) && pixel > sky),
+        'the growing connection between Alioth and Megrez should cross the middle of the chart');
+    }
   });
 
   await t.test('draws one constellation outside the post, holds it, fades it and waits again', async (t) => {
