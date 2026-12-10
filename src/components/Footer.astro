@@ -1,5 +1,11 @@
 ---
 import { site } from '../site';
+
+interface Props {
+  linksOnly?: boolean;
+}
+
+const { linksOnly = false } = Astro.props;
 ---
 
 <footer class="site-footer">
@@ -7,7 +13,7 @@ import { site } from '../site';
     <a href="/archive/" aria-current={Astro.url.pathname === '/archive/' ? 'page' : undefined}>Archive</a>
     <a href="/rss.xml">RSS</a>
   </nav>
-  {site.socialLinks.length > 0 && (
+  {!linksOnly && site.socialLinks.length > 0 && (
     <nav aria-label="Social links">
       {site.socialLinks.map(({ label, href }) => <a href={href} rel="me">{label}</a>)}
     </nav>
