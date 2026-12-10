@@ -73,3 +73,59 @@ const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
     </footer>
   </article>
 </Layout>
+
+<script>
+  for (const list of document.querySelectorAll<HTMLOListElement>('.post-reading > .post-outline > details > ol')) {
+    const sections = Array.from(list.querySelectorAll('a')).flatMap((link) => {
+      const heading = document.getElementById(link.getAttribute('href')?.slice(1) ?? '');
+      return heading ? [{ heading, link }] : [];
+    });
+    if (!sections.length) continue;
+
+    let current: HTMLAnchorElement | undefined;
+    let clampedFragment: { link: HTMLAnchorElement; y: number } | undefined;
+
+    function updateCurrent() {
+      const root = document.documentElement;
+      const y = window.scrollY;
+      const atEnd = y + root.clientHeight >= root.scrollHeight - 1;
+      if (!atEnd || clampedFragment?.y !== y) clampedFragment = undefined;
+      const line = parseFloat(getComputedStyle(sections[0].heading).scrollMarginTop) + 1;
+      const next = clampedFragment?.link ?? sections.findLast(({ heading }) => {
+        const { top, height } = heading.getBoundingClientRect();
+        return height > 0 && (top <= line || (atEnd && y > 0));
+      })?.link;
+
+      if (current === next) return;
+      current?.removeAttribute('aria-current');
+      current = next;
+      if (!current) return;
+      current.setAttribute('aria-current', 'location');
+
+      if (list.scrollHeight <= list.clientHeight || list.contains(document.activeElement)) return;
+      const row = current.getBoundingClientRect();
+      const box = list.getBoundingClientRect();
+      if (row.top < box.top) list.scrollTop += row.top - box.top;
+      else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
+    }
+
+    function followFragment() {
+      const target = document.querySelector(':target');
+      const section = sections.find(({ heading }) => heading === target);
+      const top = target?.getBoundingClientRect().top ?? -1;
+      clampedFragment = section && top >= 0 && top < window.innerHeight
+        ? { link: section.link, y: window.scrollY } : undefined;
+      updateCurrent();
+    }
+
+    followFragment();
+    window.addEventListener('pageshow', followFragment);
+    window.addEventListener('hashchange', followFragment);
+    document.addEventListener('focusin', ({ target }) => {
+      if (target instanceof Element && target.matches(':target')) followFragment();
+    });
+    window.addEventListener('scroll', updateCurrent, { passive: true });
+    window.addEventListener('resize', updateCurrent);
+    new ResizeObserver(updateCurrent).observe(document.body);
+  }
+</script>
