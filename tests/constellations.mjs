@@ -45,14 +45,18 @@ function sampleDrawing(svg) {
     return alpha;
   };
   const light = (core) => Number(getComputedStyle(core).fillOpacity) * opacity(core);
-  const scale = svg.getScreenCTM().a;
-  const drawnLength = (edge) => {
-    const { width, height } = edge.getBoundingClientRect();
-    return Math.hypot(width, height) / scale;
+  seek(complete);
+  const probes = edges.map((edge) => [0.25, 0.5, 0.75].map((fraction) =>
+    edge.getPointAtLength(edge.getTotalLength() * fraction).matrixTransform(edge.getScreenCTM())));
+  const strokeCoverage = (edge, i) => {
+    if (opacity(edge) === 0) return 0;
+    const toLocal = edge.getScreenCTM().inverse();
+    const inked = probes[i].filter((point) => edge.isPointInStroke(point.matrixTransform(toLocal)));
+    return inked.length / probes[i].length;
   };
   const frames = Array.from({ length: 81 }, (_, index) => {
     seek(complete * index / 80);
-    return { stars: stars.map(light), lines: edges.map(drawnLength) };
+    return { stars: stars.map(light), lines: edges.map(strokeCoverage) };
   });
   const inverse = svg.getScreenCTM().inverse();
   const endpoints = edges.map((edge) => [0, edge.getTotalLength()].map((distance) => {
@@ -148,13 +152,17 @@ export async function testConstellations(t, browser, origin) {
         animation.currentTime = 1850;
       }
     });
-    const { data, info: { width, height } } = await sharp(await svg.screenshot())
-      .extractChannel('red').raw().toBuffer({ resolveWithObject: true });
-    const sky = data[0];
-    assert.ok(data.subarray(0, width * Math.floor(height / 5)).every((pixel) => pixel === sky),
-      'unexpected stroke above the Big Dipper during playback');
-    assert.ok(data.some((pixel, i) => i % width === Math.floor(width / 2) && pixel > sky),
-      'the growing connection between Alioth and Megrez should cross the middle of the chart');
+    // Simulate a playback frame that omits the stroke's placement transforms.
+    const withoutPlacement = '.constellation-edge { translate: none !important; rotate: none !important; transform: none !important; }';
+    for (const style of [undefined, withoutPlacement]) {
+      const { data, info: { width, height } } = await sharp(await svg.screenshot({ style }))
+        .extractChannel('red').raw().toBuffer({ resolveWithObject: true });
+      const sky = data[0];
+      assert.ok(data.subarray(0, width * Math.floor(height / 5)).every((pixel) => pixel === sky),
+        'unexpected stroke above the Big Dipper during playback');
+      assert.ok(data.some((pixel, i) => i % width === Math.floor(width / 2) && pixel > sky),
+        'the growing connection between Alioth and Megrez should cross the middle of the chart');
+    }
   });
 
   await t.test('draws one constellation outside the post, holds it, fades it and waits again', async (t) => {
@@ -196,8 +204,8 @@ export async function testConstellations(t, browser, origin) {
     const links = stars.flatMap((star, i) => star[3].map((j) => pair(i, j)));
     assert.deepEqual(endpoints.map(([a, b]) => pair(starAt(a), starAt(b))).sort(), links.sort(),
       'both ends of every finished line touch the intended catalog stars');
-    assert.ok(lines[companions[0].onset - 1].every((length) => length < 0.01), 'no line leads to an unlit star');
-    assert.ok(lines.at(-1).every((span, i) => lines.some((frame) => frame[i] > 0.1 && frame[i] < span - 0.1)),
+    assert.ok(lines[companions[0].onset - 1].every((coverage) => coverage === 0), 'no line leads to an unlit star');
+    assert.ok(lines.at(-1).every((coverage, i) => coverage === 1 && lines.some((frame) => frame[i] > 0 && frame[i] < 1)),
       'each line grows towards its destination');
     const [formed] = heldFrames;
     assert.ok(holdTime >= 15_000 && holdTime <= 30_000 && formed.chart.opacity === 1);
