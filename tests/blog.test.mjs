@@ -19,6 +19,7 @@ import { testAccessibility } from './accessibility.mjs';
 import { testConstellations } from './constellations.mjs';
 
 const textContent = (node) => node.children?.map(textContent).join('') ?? node.value;
+const linkPair = (link) => [link.attributes.href, link.attributes['aria-label'] ?? textContent(link).trim()];
 const metaValues = (head, key) => {
   const attr = key.startsWith('twitter:') ? 'name' : 'property';
   return querySelectorAll(head, `meta[${attr}="${key}"]`).map((tag) => tag.attributes.content);
@@ -420,6 +421,25 @@ ${'Snow trail '.repeat(100).trimEnd()}
   assert.match(second, /href="\/posts\/old\/"/);
   assert.doesNotMatch(second, /Latest post|Private post/);
 
+  await t.test('links to Archive and RSS in the site footer on every page', async () => {
+    const expected = [['/archive/', 'Archive'], ['/rss.xml', 'RSS']];
+    for await (const file of glob('**/*.html', { cwd: dist })) {
+      const footers = querySelectorAll(parse(await html(file)), 'body > footer');
+      assert.equal(footers.length, 1, file);
+      const nav = querySelector(footers[0], 'nav[aria-label="More from the blog"]');
+      assert.ok(nav, file);
+      const links = querySelectorAll(nav, 'a');
+      assert.deepEqual(links.map(linkPair), expected, file);
+      assert.equal(links[0].attributes['aria-current'], file === 'archive/index.html' ? 'page' : undefined, file);
+    }
+    for (const page of [empty, home, second, third, last]) {
+      const footer = querySelector(parse(page), 'body > footer');
+      assert.ok(footer);
+      assert.deepEqual(querySelectorAll(footer, 'a').map(linkPair), expected);
+      assert.equal(querySelector(footer, 'select'), undefined);
+    }
+  });
+
   await t.test('keeps only explicit public post update dates across identical sitemap builds', async () => {
     const dates = await readSitemapDates(blogUrl);
     assert.deepEqual(dates, {
@@ -776,6 +796,18 @@ ${'Snow trail '.repeat(100).trimEnd()}
     const page = await browser.newPage({
       viewport: { width: 360, height: 720 },
       permissions: ['clipboard-read', 'clipboard-write'],
+    });
+
+    await t.test('loads the home theme without chained stylesheet requests', async (t) => {
+      const view = await browser.newPage({ javaScriptEnabled: false });
+      t.after(() => view.close());
+      const sheets = [];
+      view.on('request', (request) => {
+        if (request.resourceType() === 'stylesheet') sheets.push(request.url());
+      });
+      await view.goto(origin);
+      const linked = await view.locator('link[rel~="stylesheet"]').evaluateAll((links) => links.map((link) => link.href));
+      assert.deepEqual(sheets.filter((url) => !linked.includes(url)), []);
     });
 
     await t.test('opens home and related post titles without JavaScript', async (t) => {
@@ -1223,7 +1255,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
       t.after(() => view.close());
       for (const [topic, index, title] of [['Markdown', 'All tags', 'Tags'], ['Dev', 'All categories', 'Categories']]) {
         await view.goto(origin);
-        assert.equal(await view.locator('body a[href^="/tags/"], body a[href^="/categories/"], body a[href="/archive/"]').count(), 0);
+        assert.equal(await view.locator('a[href^="/tags/"], a[href^="/categories/"]').count(), 0);
         await view.getByRole('main').getByRole('link', { name: 'Latest post' }).click();
         await view.getByRole('article').getByRole('link', { name: topic, exact: true }).click();
         assert.equal(await view.getByRole('main').getByRole('link', { name: 'Latest post' }).count(), 1);
@@ -1342,7 +1374,6 @@ ${'Snow trail '.repeat(100).trimEnd()}
   });
 
   await t.test('archives all published posts by publication year and month on one page', async () => {
-    assert.ok(querySelector(parse(article), 'footer a[href="/archive/"]'));
     const archive = await html('archive/index.html');
     assert.match(archive, /<h1\b[^>]*>Archive<\/h1>/);
     assert.match(archive, /<time datetime="2025-02-01">2025-02-01<\/time>/);
@@ -1453,8 +1484,6 @@ ${'Snow trail '.repeat(100).trimEnd()}
   });
 
   await t.test('applies site settings to the list and post pages', async () => {
-    assert.equal(querySelector(parse(empty), 'footer'), undefined);
-    const linkPair = (link) => [link.attributes.href, link.attributes['aria-label'] ?? textContent(link).trim()];
     for (const [page, pathname] of [
       [home, '/'],
       [second, '/2/'],
@@ -1474,8 +1503,6 @@ ${'Snow trail '.repeat(100).trimEnd()}
       ]);
       if (page === home || page === second) {
         assert.equal(querySelector(document, 'aside'), undefined);
-        assert.equal(querySelector(document, 'footer'), undefined);
-        assert.equal(querySelector(document, 'select'), undefined);
       } else {
         const social = querySelector(document, 'footer nav[aria-label="Social links"]');
         assert.ok(social);

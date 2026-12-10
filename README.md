@@ -90,8 +90,9 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 
 홈에는 최신 글 목록과 **About**, 돋보기 검색 링크가 있습니다.
 홈과 태그·카테고리별 목록은 제목 오른쪽에 발행일을 표시합니다.
-좁은 화면에서는 날짜가 제목 아래에 나옵니다. 공개 글을 구독하려면 사이트 주소 끝에
-`/rss.xml`을 붙여 RSS 리더에 등록하세요. 피드는 초안을 제외하고 최신 글부터 보여 줍니다.
+좁은 화면에서는 날짜가 제목 아래에 나옵니다.
+공개 글을 구독하려면 페이지 하단의 **RSS**(`/rss.xml`) 링크를 복사해 RSS 리더에 등록하세요.
+피드는 초안을 제외하고 최신 글부터 보여 줍니다.
 
 글 하단의 **관련 글**에는 태그나 카테고리가 일치하는 다른 공개 글이 최대 3개 나옵니다.
 태그는 태그끼리, 카테고리는 카테고리끼리 비교합니다. 일치 항목이 많은 글부터 보여 주고,
@@ -102,7 +103,7 @@ Astro의 내장 Shiki가 문법을 강조합니다. 블록마다 언어와 줄 �
 검색창은 HTML로 표시하고, 검색 엔진과 색인은 검색어를 입력할 때 불러옵니다.
 개발 서버에서는 색인을 만들지 않습니다. 로컬에서 검색하려면 빌드한 뒤 `npm run preview`를 실행하세요.
 
-글이나 About 페이지 하단의 **Archive**(`/archive/`)에서 모든 공개 글을 발행 연도와 월별로 볼 수 있습니다.
+어느 페이지에서든 하단의 **Archive**(`/archive/`)를 누르면 공개 글을 발행 연도와 월별로 볼 수 있습니다.
 각 달에는 최근에 발행한 글부터 나오며, 제목을 누르면 본문으로 이동합니다.
 
 글 머리글의 **Tags**(`/tags/`)와 **Categories**(`/categories/`)를 누르면 전체 이름과 글 수가 나옵니다.
@@ -202,8 +203,18 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 
 ### 테마 수정하기
 
-[src/styles/theme.css](src/styles/theme.css)의 `:root`에서 공통 스타일을 바꾸세요.
-글과 작성자 소개에 들어가는 표나 이미지만 바꾸려면 같은 파일의 `.prose` 규칙을 수정하세요.
+[theme.css](src/styles/theme.css)는 공통 스타일을 적용할 순서대로 불러옵니다.
+바꾸려는 대상에 맞는 파일을 수정하세요.
+
+-   색상, 글꼴, 여백, 테두리, 너비의 공통값은 [tokens.css](src/styles/tokens.css)의 `:root`에서 바꾸세요.
+-   페이지 너비와 넓은 화면의 목차 배치는 [layout.css](src/styles/layout.css)에서 조정하세요.
+-   본문 기본 서체와 제목, 링크, 날짜의 글자 스타일은 [typography.css](src/styles/typography.css)에서 바꾸세요.
+    글과 작성자 소개 안의 표, 이미지, 인용문은 [prose.css](src/styles/prose.css)의 `.prose` 규칙을 수정하세요.
+-   [탐색 메뉴](src/styles/components/navigation.css), [테마 선택기](src/styles/components/theme-picker.css),
+    [글 목록과 글 머리글](src/styles/components/posts.css), [코드 블록](src/styles/components/code-block.css)은 각 파일에서 수정하세요.
+    코드 블록은 Markdown의 기본 `pre` 여백을 덮어쓰므로 `prose.css` 다음에 불러옵니다.
+-   사이트 이름 옆 커서의 모양과 깜박임은 [effects.css](src/styles/effects.css)에서 바꾸세요.
+    [별자리 효과](src/styles/constellation.css)는 공통 스타일에 포함하지 않고 별자리를 그릴 때만 적용합니다.
 
 사이트의 링크 색을 바꾸려면 `--accent`의 `light-dark()` 값을 수정하세요.
 첫 번째 색은 라이트 테마에, 두 번째 색은 다크 테마에 적용됩니다.
@@ -241,8 +252,9 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 -   [Layout.astro](src/layouts/Layout.astro)에서 모든 페이지의 본문 배치를 관리합니다.
     [PageMetadata.astro](src/components/PageMetadata.astro)가 대표 URL, 공유 카드와 JSON-LD를 출력합니다.
     [Header.astro](src/components/Header.astro)에 사이트 이름과 About, 검색 링크가 있습니다.
-    [Footer.astro](src/components/Footer.astro)는 연월별 아카이브, RSS, 소셜 링크와 테마 선택기를 표시합니다.
-    홈과 그 다음 목록 페이지에는 푸터가 없습니다.
+    [Footer.astro](src/components/Footer.astro)는 모든 페이지에 **Archive**와 **RSS** 링크를 표시합니다.
+    홈과 그 다음 글 목록 페이지에는 이 두 링크만 표시합니다. 다른 페이지에는 테마 선택기와
+    `socialLinks`에 설정한 링크도 표시합니다.
 -   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
     날짜와 제목만 표시하려면 아카이브처럼 `compact`를 함께 넘기세요.
     이전·다음 페이지 링크가 필요하면 [Pagination.astro](src/components/Pagination.astro)에

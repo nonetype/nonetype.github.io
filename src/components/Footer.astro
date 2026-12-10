@@ -1,6 +1,12 @@
 ---
 import { site } from '../site';
 
+interface Props {
+  linksOnly?: boolean;
+}
+
+const { linksOnly = false } = Astro.props;
+
 const themeOptions = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
@@ -13,21 +19,25 @@ const themeOptions = [
     <a href="/archive/" aria-current={Astro.url.pathname === '/archive/' ? 'page' : undefined}>Archive</a>
     <a href="/rss.xml">RSS</a>
   </nav>
-  {site.socialLinks.length > 0 && (
-    <nav aria-label="Social links">
-      {site.socialLinks.map(({ label, href }) => <a href={href} rel="me">{label}</a>)}
-    </nav>
+  {!linksOnly && (
+    <>
+      {site.socialLinks.length > 0 && (
+        <nav aria-label="Social links">
+          {site.socialLinks.map(({ label, href }) => <a href={href} rel="me">{label}</a>)}
+        </nav>
+      )}
+      <label class="theme-picker" hidden>
+        Theme
+        <span class="theme-select">
+          <select autocomplete="off">
+            <button type="button">
+              {themeOptions.map(({ label }) => <span class="theme-select-measure" aria-hidden="true">{label}</span>)}
+              <selectedcontent></selectedcontent>
+            </button>
+            {themeOptions.map(({ value, label }) => <option value={value}>{label}</option>)}
+          </select>
+        </span>
+      </label>
+    </>
   )}
-  <label class="theme-picker" hidden>
-    Theme
-    <span class="theme-select">
-      <select autocomplete="off">
-        <button type="button">
-          {themeOptions.map(({ label }) => <span class="theme-select-measure" aria-hidden="true">{label}</span>)}
-          <selectedcontent></selectedcontent>
-        </button>
-        {themeOptions.map(({ value, label }) => <option value={value}>{label}</option>)}
-      </select>
-    </span>
-  </label>
 </footer>
