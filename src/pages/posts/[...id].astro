@@ -7,7 +7,7 @@ import Prose from '../../components/Prose.astro';
 import Layout from '../../layouts/Layout.astro';
 import { labelHref } from '../../lib/label-url.js';
 import { buildPostOutline } from '../../lib/post-outline';
-import { getPublishedPosts, getRelatedPosts } from '../../lib/posts';
+import { getPublishedPosts, getRelatedPosts, POST_LABEL_GROUPS } from '../../lib/posts';
 import { site } from '../../site';
 
 export const getStaticPaths = (async () => {
@@ -19,7 +19,10 @@ export const getStaticPaths = (async () => {
 }) satisfies GetStaticPaths;
 
 const { post, relatedPosts } = Astro.props;
-const { title, date, updated, description, categories, tags } = post.data;
+const { title, date, updated, description } = post.data;
+const topics = POST_LABEL_GROUPS
+  .map(({ field, title }) => ({ field, title, labels: post.data[field] }))
+  .filter(({ labels }) => labels.length > 0);
 const { Content, headings } = await render(post);
 const outline = buildPostOutline(headings);
 const wordsPerMinute = 200;
@@ -37,20 +40,16 @@ const readingMinutes = Math.max(1, Math.ceil(wordCount / wordsPerMinute));
         {updated && <span>Updated <time datetime={updated}>{updated}</time></span>}
         <span>{readingMinutes} min read</span>
       </p>
-      {(categories.length > 0 || tags.length > 0) && (
+      {topics.length > 0 && (
         <dl class="post-topics">
-          {categories.length > 0 && (
+          {topics.map(({ field, title, labels }) => (
             <div>
-              <dt><a href="/categories/">Categories</a></dt>
-              <dd>{categories.map((label) => <a href={labelHref('categories', label)}>{label}</a>)}</dd>
+              <dt><a href={`/${field}/`}>{title}</a></dt>
+              <dd>{labels.map((label) => (
+                <a href={labelHref(field, label)} rel={field === 'tags' ? 'tag' : undefined}>{label}</a>
+              ))}</dd>
             </div>
-          )}
-          {tags.length > 0 && (
-            <div>
-              <dt><a href="/tags/">Tags</a></dt>
-              <dd>{tags.map((label) => <a href={labelHref('tags', label)} rel="tag">{label}</a>)}</dd>
-            </div>
-          )}
+          ))}
         </dl>
       )}
     </header>
