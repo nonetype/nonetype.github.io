@@ -203,8 +203,18 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 
 ### 테마 수정하기
 
-[src/styles/theme.css](src/styles/theme.css)의 `:root`에서 공통 스타일을 바꾸세요.
-글과 작성자 소개에 들어가는 표나 이미지만 바꾸려면 같은 파일의 `.prose` 규칙을 수정하세요.
+[theme.css](src/styles/theme.css)는 공통 스타일을 적용할 순서대로 불러옵니다.
+바꾸려는 대상에 맞는 파일을 수정하세요.
+
+-   색상, 글꼴, 여백, 테두리, 너비의 공통값은 [tokens.css](src/styles/tokens.css)의 `:root`에서 바꾸세요.
+-   페이지 너비와 넓은 화면의 목차 배치는 [layout.css](src/styles/layout.css)에서 조정하세요.
+-   본문 기본 서체와 제목, 링크, 날짜의 글자 스타일은 [typography.css](src/styles/typography.css)에서 바꾸세요.
+    글과 작성자 소개 안의 표, 이미지, 인용문은 [prose.css](src/styles/prose.css)의 `.prose` 규칙을 수정하세요.
+-   [탐색 메뉴](src/styles/components/navigation.css), [테마 선택기](src/styles/components/theme-picker.css),
+    [글 목록과 글 머리글](src/styles/components/posts.css), [코드 블록](src/styles/components/code-block.css)은 각 파일에서 수정하세요.
+    코드 블록은 Markdown의 기본 `pre` 여백을 덮어쓰므로 `prose.css` 다음에 불러옵니다.
+-   사이트 이름 옆 커서의 모양과 깜박임은 [effects.css](src/styles/effects.css)에서 바꾸세요.
+    [별자리 효과](src/styles/constellation.css)는 공통 스타일에 포함하지 않고 별자리를 그릴 때만 적용합니다.
 
 사이트의 링크 색을 바꾸려면 `--accent`의 `light-dark()` 값을 수정하세요.
 첫 번째 색은 라이트 테마에, 두 번째 색은 다크 테마에 적용됩니다.
