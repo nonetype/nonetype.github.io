@@ -1,0 +1,32 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Pagination from '../../../components/Pagination.astro';
+import PostList from '../../../components/PostList.astro';
+import Layout from '../../../layouts/Layout.astro';
+import { labelSegment } from '../../../lib/label-url.js';
+import { getPostsByLabel, POST_LABEL_GROUPS } from '../../../lib/posts';
+import { site } from '../../../site';
+
+export const getStaticPaths = (async ({ paginate }) => {
+  const archives = await Promise.all(POST_LABEL_GROUPS.map(async (group) => {
+    const byLabel = await getPostsByLabel(group.field);
+    return [...byLabel].flatMap(([label, posts]) => paginate(posts, {
+      params: { labelGroup: group.field, label: labelSegment(label) },
+      props: { group, label },
+      pageSize: site.pageSize,
+    }));
+  }));
+  return archives.flat();
+}) satisfies GetStaticPaths;
+
+const { group, label, page } = Astro.props;
+const heading = `${group.singular}: ${label}`;
+const title = page.currentPage === 1 ? heading : `${heading} · Page ${page.currentPage}`;
+---
+
+<Layout title={title}>
+  <a class="parent-link" href={`/${group.field}/`}>All {group.field}</a>
+  <h1>{label}</h1>
+  <PostList posts={page.data} />
+  <Pagination page={page} />
+</Layout>

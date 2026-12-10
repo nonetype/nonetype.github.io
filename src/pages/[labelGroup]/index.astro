@@ -1,15 +1,18 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import { labelHref } from '../lib/label-url.js';
-import { getPostsByLabel, type PostLabelField } from '../lib/posts';
-import { site } from '../site';
+import type { GetStaticPaths } from 'astro';
+import Layout from '../../layouts/Layout.astro';
+import { labelHref } from '../../lib/label-url.js';
+import { getPostsByLabel, POST_LABEL_GROUPS } from '../../lib/posts';
+import { site } from '../../site';
 
-interface Props {
-  field: PostLabelField;
-}
+export const getStaticPaths = (() =>
+  POST_LABEL_GROUPS.map((group) => ({
+    params: { labelGroup: group.field },
+    props: { group },
+  }))
+) satisfies GetStaticPaths;
 
-const { field } = Astro.props;
-const title = field === 'tags' ? 'Tags' : 'Categories';
+const { field, title } = Astro.props.group;
 const labels = [...await getPostsByLabel(field)].sort(([a], [b]) => a.localeCompare(b, site.lang));
 ---
 
