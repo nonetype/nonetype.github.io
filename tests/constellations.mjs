@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import { constellations } from '../src/lib/constellations.ts';
 
 const wide = { width: 1680, height: 820 };
@@ -130,6 +131,30 @@ export async function testConstellations(t, browser, origin) {
     const svg = page.locator(chart);
     await svg.waitFor();
     assert.ok(await svg.evaluate(fitsGutter));
+  });
+
+  await t.test('draws the Big Dipper’s growing lines between its stars and leaves the sky above empty', async (t) => {
+    const dipper = constellations.findIndex(({ name }) => name.startsWith('Ursa Major'));
+    const page = await openPage(t, browser, origin, (dipper + 0.5) / constellations.length, 'dark', 2);
+    const svg = page.locator(chart);
+    await t.waitFor(async () => {
+      await page.clock.fastForward(1000);
+      assert.equal(await svg.count(), 1);
+    }, { timeout: 5000 });
+    await svg.evaluate((svg) => {
+      // Pausing the animation would miss artifacts that only appear during playback.
+      for (const animation of svg.getAnimations({ subtree: true })) {
+        animation.playbackRate = 0.1;
+        animation.currentTime = 1850;
+      }
+    });
+    const { data, info: { width, height } } = await sharp(await svg.screenshot())
+      .extractChannel('red').raw().toBuffer({ resolveWithObject: true });
+    const sky = data[0];
+    assert.ok(data.subarray(0, width * Math.floor(height / 5)).every((pixel) => pixel === sky),
+      'unexpected stroke above the Big Dipper during playback');
+    assert.ok(data.some((pixel, i) => i % width === Math.floor(width / 2) && pixel > sky),
+      'the growing connection between Alioth and Megrez should cross the middle of the chart');
   });
 
   await t.test('draws one constellation outside the post, holds it, fades it and waits again', async (t) => {
