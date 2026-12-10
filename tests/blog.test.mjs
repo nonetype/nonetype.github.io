@@ -1207,6 +1207,51 @@ ${'Snow trail '.repeat(100).trimEnd()}
       await list.waitForURL(new URL('posts/old/', origin).href);
     });
 
+    await t.test('marks the section being read without moving focus or changing the fragment', async (t) => {
+      const reader = await browser.newPage({ viewport: { width: 1280, height: 640 } });
+      t.after(() => reader.close());
+      const outline = reader.getByRole('navigation', { name: 'Table of contents' });
+      const current = outline.locator('a[aria-current="location"]');
+      const expectCurrent = (hrefs) => t.waitFor(async () => {
+        assert.deepEqual(await current.evaluateAll((links) => links.map((a) => a.getAttribute('href'))), hrefs);
+      }, { timeout: 5000 });
+
+      const deepLink = new URL('posts/winter-note/#day-27-observations', origin).href;
+      await reader.goto(deepLink);
+      await expectCurrent(['#day-27-observations']);
+      assert.ok(await current.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return style.textDecorationLine === 'underline' && style.textDecorationStyle === 'solid' &&
+          Number(style.fontWeight) >= 600;
+      }), 'the current link has heavier text and a single underline');
+      const focus = await reader.evaluate(() => document.activeElement.id);
+
+      await reader.getByRole('heading', { name: 'Day 8 observations' }).evaluate((el) => el.scrollIntoView());
+      await expectCurrent(['#day-8-observations']);
+      await reader.getByRole('heading', { name: 'Day 21 observations' }).evaluate((el) => el.scrollIntoView());
+      await expectCurrent(['#day-21-observations']);
+      assert.ok(await current.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return document.elementFromPoint(x + width / 2, y + height / 2) === el;
+      }), 'the current link stays visible inside the long outline');
+
+      await reader.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await expectCurrent(['#day-28-observations']);
+      assert.equal(reader.url(), deepLink);
+      assert.equal(await reader.evaluate(() => document.activeElement.id), focus);
+
+      await outline.getByRole('link', { name: 'Day 27 observations' }).press('Enter');
+      await expectCurrent(['#day-27-observations']);
+      await reader.evaluate(() => scrollTo(0, 0));
+      await expectCurrent([]);
+
+      await reader.setViewportSize({ width: 360, height: 640 });
+      await reader.goto(new URL('posts/notes/recent/', origin).href);
+      await outline.getByRole('link', { name: 'Detailed settings', exact: true }).last().press('Enter');
+      await expectCurrent(['#detailed-settings-1']);
+      assert.equal(new URL(reader.url()).hash, '#detailed-settings-1');
+    });
+
     await t.test('keeps the outline within reach while reading a long post', async (t) => {
       const height = 640;
       const reader = await browser.newPage({ viewport: { width: 1280, height }, javaScriptEnabled: false });
