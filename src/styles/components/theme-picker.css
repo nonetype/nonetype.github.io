@@ -1,115 +1,75 @@
-.theme-picker:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs) var(--space-sm);
-  margin-inline-start: auto;
-}
-.theme-select {
-  position: relative;
-  display: grid;
-  align-items: center;
-}
-.theme-select select {
-  appearance: none;
-  min-block-size: var(--touch-target-size);
-  padding-inline: var(--space-xs) 1.25rem;
-  border: 0;
-  border-block-end: var(--border-width) solid var(--muted);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font: var(--font-size-code)/var(--line-height-compact) var(--mono-font);
-  cursor: pointer;
-}
-.theme-select select:is(:hover, :active) { border-color: var(--ink); }
-.theme-select:where(:has(option:checked)) select { padding-inline-start: 1.5rem; }
-.theme-select::before, .theme-select::after {
-  position: absolute;
+.theme-control { display: contents; }
+.theme-glyph, .theme-picker option svg {
+  display: none;
   pointer-events: none;
 }
-.theme-select:has(option:checked)::before {
-  content: "";
-  inset-inline-start: var(--space-xs);
-}
-.theme-select:has(option:checked)::before,
-.theme-select option::before {
-  color-scheme: only light;
-  box-sizing: border-box;
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
-  border: var(--border-width) solid currentColor;
-  border-radius: 50%;
-  background: linear-gradient(90deg, var(--ink) 50%, var(--paper) 50%);
-}
-.theme-select:has(option[value="light"]:checked)::before,
-.theme-select option[value="light"]::before { background: var(--paper); }
-.theme-select:has(option[value="dark"]:checked)::before,
-.theme-select option[value="dark"]::before { background: var(--ink); }
-.theme-select::after {
-  content: "";
-  inset-inline-end: var(--space-xs);
-  inline-size: 0.35rem;
-  block-size: 0.35rem;
-  border: solid currentColor;
-  border-width: 0 var(--border-width) var(--border-width) 0;
-  transform: translateY(-0.1rem) rotate(45deg);
+.theme-picker {
+  min-inline-size: var(--touch-target-size);
+  min-block-size: var(--touch-target-size);
+  padding-inline: var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: var(--font-size-body)/var(--line-height-compact) var(--body-font);
+  cursor: pointer;
 }
 
-@media (pointer: coarse) {
-  .theme-select select { font-size: var(--font-size-body); }
-}
-
-@media (forced-colors: active) {
-  .theme-select::before, .theme-select::after { display: none; }
-  .theme-select select {
-    appearance: auto;
-    padding-inline: revert;
-    border: revert;
-    background: revert;
+@supports selector(:has(*)) {
+  .theme-control:has(> .theme-picker:not([hidden])) {
+    display: grid;
+    place-items: center;
   }
-}
+  .theme-control > * { grid-area: 1 / 1; }
+  .theme-picker {
+    inline-size: var(--touch-target-size);
+    block-size: var(--touch-target-size);
+    opacity: 0;
+  }
+  .theme-picker:not([hidden]) + .theme-glyph { display: block; }
+  .theme-glyph path { display: none; }
+  .theme-control:has(option[value="system"]:checked) [data-theme="system"],
+  .theme-control:has(option[value="light"]:checked) [data-theme="light"],
+  .theme-control:has(option[value="dark"]:checked) [data-theme="dark"] {
+    display: block;
+  }
 
-@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
-  @supports (appearance: base-select) and selector(::picker(select)) {
-    .theme-select select,
-    .theme-select select::picker(select) { appearance: base-select; }
-    .theme-select select { align-items: stretch; }
-    .theme-select select > button {
-      display: inline-grid;
-      align-items: center;
-      text-align: start;
-    }
-    .theme-select select > button > * { grid-area: 1 / 1; }
-    .theme-select-measure {
-      padding-inline-end: var(--space-sm);
-      visibility: hidden;
-    }
-    .theme-select select::picker-icon { display: none; }
-    .theme-select select::picker(select) {
-      box-sizing: border-box;
-      inline-size: anchor-size(inline);
-      border: var(--border-width) solid var(--rule);
-      border-radius: var(--radius-sm);
-      background: var(--paper);
-      color: var(--ink);
-    }
-    .theme-select option {
-      gap: var(--space-xs);
-      min-block-size: var(--touch-target-size);
-      padding-inline: var(--space-sm);
-    }
-    .theme-select option::before {
-      content: "";
-      flex: none;
-    }
-    .theme-select option::checkmark {
-      order: 1;
-      margin-inline-start: auto;
-    }
-    .theme-select option:is(:hover, :focus-visible) {
-      background: var(--prose-tint);
-      outline-offset: calc(-1 * var(--focus-offset-compact));
+  @media (hover: hover) and (pointer: fine) {
+    @supports (appearance: base-select) and selector(::picker(select)) {
+      .theme-picker, .theme-picker::picker(select) { appearance: base-select; }
+      .theme-picker::picker(select) {
+        inset-inline: auto anchor(end);
+        min-inline-size: 9rem;
+        margin-block-start: var(--space-xs);
+        padding: var(--space-xs);
+        border: var(--border-width) solid var(--rule);
+        border-radius: calc(2 * var(--radius-md));
+        background: var(--paper);
+        color: var(--ink);
+        box-shadow: 0 var(--space-xs) var(--space-md) rgb(0 0 0 / 12%);
+      }
+      .theme-picker option {
+        display: flex;
+        align-items: center;
+        min-block-size: var(--touch-target-size);
+        gap: var(--space-sm);
+        padding: var(--space-sm);
+        border-radius: var(--radius-md);
+      }
+      .theme-picker option svg { display: block; }
+      .theme-picker option:checked { background: var(--prose-tint); }
+      .theme-picker option:is(:hover, :focus-visible) { background: var(--rule); }
+      .theme-picker option:focus-visible { outline-offset: calc(-1 * var(--focus-offset-compact)); }
+      .theme-picker option::checkmark {
+        order: 1;
+        margin-inline-start: auto;
+      }
+      @media (forced-colors: active) {
+        .theme-picker option:is(:hover, :focus-visible) {
+          background: Highlight;
+          color: HighlightText;
+        }
+      }
     }
   }
 }

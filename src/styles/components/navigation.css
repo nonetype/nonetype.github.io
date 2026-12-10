@@ -6,11 +6,15 @@
   padding-block: clamp(0.75rem, 3vw, 2.25rem) var(--space-sm);
   border-block-end: var(--border-width) solid var(--rule);
 }
-.site-header nav, .site-footer, .site-footer nav {
+.site-header nav, .header-actions, .site-footer, .site-footer nav {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-sm) var(--space-lg);
+}
+.header-actions {
+  column-gap: var(--space-sm);
+  margin-inline-start: auto;
 }
 .site-header a, .site-footer a, .pagination a {
   display: inline-flex;
@@ -24,24 +28,33 @@
 .site-header a { font-size: 0.95rem; }
 .site-header .wordmark {
   justify-content: start;
-  margin-inline-end: auto;
   font: 600 1.35rem/1.2 var(--mono-font);
   letter-spacing: -0.065em;
 }
 
-.site-header .search-link {
-  border: var(--border-width) solid var(--rule);
-  border-radius: 50%;
-}
-.site-header a:not(.wordmark):is(:hover, [aria-current]),
+.site-header .search-link, .theme-control { border-radius: 50%; }
+.site-header a:not(.wordmark, .search-link):is(:hover, [aria-current]),
 .site-footer a:is(:hover, [aria-current]), .pagination a:hover {
   color: var(--accent);
   text-decoration: underline;
 }
-.site-header .search-link:is(:hover, :focus-visible, [aria-current]) {
-  border-color: var(--accent);
+.site-header :is(
+  .search-link:is(:hover, :focus-visible, [aria-current]),
+  .theme-control:is(:hover, :has(> .theme-picker:is(:focus-visible, :open)))
+) {
   background: var(--prose-tint);
 }
+@media (forced-colors: active) {
+  .site-header :is(
+    .search-link:is(:hover, [aria-current]),
+    .theme-control:is(:hover, :has(> .theme-picker:open))
+  ) { outline: var(--border-width) solid Highlight; }
+}
+.site-header :is(.search-link:focus-visible, .theme-control:has(> .theme-picker:focus-visible)) {
+  outline: var(--border-width-strong) solid var(--accent);
+  outline-offset: var(--focus-offset-compact);
+}
+
 .site-footer {
   margin-block-start: clamp(var(--space-2xl), 8vw, 6rem);
   padding-block-start: var(--space-md);
@@ -49,6 +62,6 @@
   font-size: var(--font-size-meta);
 }
 @media (max-width: 24rem) {
-  .site-footer, .site-footer nav { column-gap: var(--space-sm); }
+  .site-header nav, .site-footer, .site-footer nav { column-gap: var(--space-sm); }
 }
-.site-footer a, .theme-picker { color: var(--muted); }
+.site-footer a { color: var(--muted); }

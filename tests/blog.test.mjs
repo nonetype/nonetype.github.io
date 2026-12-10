@@ -904,7 +904,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
       const home = await context.newPage();
       const picker = (view) => view.getByRole('combobox', { name: 'Theme', exact: true });
       await home.goto(origin);
-      assert.equal(await picker(home).count(), 0, 'the index has no settings controls');
+      assert.equal(await picker(home).inputValue(), 'system');
       const about = await context.newPage();
       await about.goto(new URL('about/', origin).href);
       assert.equal(await picker(about).inputValue(), 'system');
@@ -915,9 +915,11 @@ ${'Snow trail '.repeat(100).trimEnd()}
 
       const waitForHomePalette = (color) => home.waitForFunction((expected) =>
         getComputedStyle(document.body).backgroundColor === expected, color);
-      await picker(about).selectOption({ label: 'Light' });
-      await waitForHomePalette(light);
-      await about.getByRole('contentinfo').getByRole('link').last().press('Tab');
+      await picker(home).selectOption({ label: 'Light' });
+      assert.equal(await paperColor(home), light);
+      assert.equal(await home.evaluate(() => localStorage.getItem('nonetype-theme')), 'light');
+      await picker(about).getByRole('option', { name: 'Light', selected: true }).waitFor({ state: 'attached' });
+      await about.getByRole('banner').getByRole('link', { name: 'Search' }).press('Tab');
       assert.ok(await picker(about).evaluate((el) => el.matches(':focus-visible')));
       await about.keyboard.press('Space');
       await about.keyboard.press('End');
@@ -934,6 +936,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
       const fieldColor = () => search.getByRole('searchbox').evaluate((field) => getComputedStyle(field).backgroundColor);
       const darkField = await fieldColor();
       await picker(search).selectOption({ label: 'System' });
+      assert.equal(await search.evaluate(() => localStorage.getItem('nonetype-theme')), null);
       assert.equal(await paperColor(search), light);
       assert.notEqual(await fieldColor(), darkField);
       await picker(about).getByRole('option', { name: 'System', selected: true }).waitFor({ state: 'attached' });
@@ -1006,7 +1009,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
       }
     });
 
-    await t.test('fits every published page on phones, tablets, and desktops', async (t) => {
+    await t.test('fits every published page and its header theme picker on phones, tablets, and desktops', async (t) => {
       const files = await Array.fromAsync(glob('**/*.html', { cwd: path.join(root, 'dist') }));
       for (const [width, height, touch] of [[320, 640, true], [768, 1024, true], [1280, 800, false]]) {
         const view = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
@@ -1017,6 +1020,8 @@ ${'Snow trail '.repeat(100).trimEnd()}
           const response = await view.goto(url.href);
           const screen = `${url.pathname} at ${width}px`;
           assert.equal(response.status(), missing ? 404 : 200, screen);
+          const picker = view.getByRole('banner').getByRole('combobox', { name: 'Theme', exact: true });
+          assert.ok(await picker.isVisible(), `${screen} has no theme picker in the header`);
           const [pageWidth, available] = await view.evaluate(() => {
             const root = document.documentElement;
             return [root.scrollWidth, root.clientWidth];
@@ -1029,28 +1034,44 @@ ${'Snow trail '.repeat(100).trimEnd()}
     await t.test('keeps mobile navigation and theme controls large enough to tap', async (t) => {
       const view = await browser.newPage({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
       t.after(() => view.close());
+      const header = view.getByRole('banner');
+      const picker = header.getByRole('combobox', { name: 'Theme', exact: true });
       for (const route of ['', 'about/']) {
         await view.goto(new URL(route, origin).href);
-        for (const control of await view.locator('nav a, .theme-picker select').all()) {
+        for (const control of await view.locator('nav a').or(picker).all()) {
           const box = await control.boundingBox();
           assert.ok(box && box.width >= 44 && box.height >= 44, await control.textContent());
         }
+        const search = await header.getByRole('link', { name: 'Search' }).boundingBox();
+        const theme = await picker.boundingBox();
+        assert.ok(search && theme && theme.x >= search.x + search.width &&
+          theme.y < search.y + search.height && search.y < theme.y + theme.height,
+          'the theme picker should sit to the right of Search on the same row');
       }
+      await view.addStyleTag({ content: ':root { font-size: 200%; }' });
+      const box = await picker.boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= view.viewportSize().width,
+        'the theme picker should stay on screen with enlarged text');
     });
 
-    await t.test('keeps the theme picker width stable with default and wider letter spacing', async (t) => {
+    await t.test('shows a distinct icon for each mode without resizing the header control', async (t) => {
       const view = await browser.newPage();
       t.after(() => view.close());
       await view.goto(new URL('about/', origin).href);
-      const picker = view.getByRole('combobox', { name: 'Theme', exact: true });
+      const header = view.getByRole('banner');
+      const search = await header.getByRole('link', { name: 'Search' }).boundingBox();
+      const picker = header.getByRole('combobox', { name: 'Theme', exact: true });
+      await view.addStyleTag({ content: ':root { color-scheme: light !important; }' });
       for (const spacing of ['normal', '0.12em']) {
         await view.addStyleTag({ content: `select { letter-spacing: ${spacing}; }` });
-        const widths = new Set();
+        const faces = new Set();
         for (const label of ['System', 'Light', 'Dark']) {
           await picker.selectOption({ label });
-          widths.add((await picker.boundingBox()).width);
+          const { width, height } = await picker.boundingBox();
+          assert.deepEqual([width, height], [search.width, search.height], `${label} at ${spacing} spacing`);
+          faces.add((await picker.screenshot()).toString('base64'));
         }
-        assert.equal(widths.size, 1, `picker widths at ${spacing} spacing: ${[...widths]}`);
+        assert.equal(faces.size, 3, 'the three icons must differ even in the same color palette');
       }
     });
 
@@ -1341,6 +1362,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
       await page.addStyleTag({ content: `:root {
         --prose-tint: rgb(31 70 80);
         --font-size-meta: 18px;
+        --space-sm: 11px;
         --space-lg: 23px;
         --border-width: 3px;
         --content-width: 300px;
@@ -1349,7 +1371,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
         ['.prose th', 'background-color', 'rgb(31, 70, 80)'],
         ['time', 'font-size', '18px'],
         ['body', 'padding-inline-start', '23px'],
-        ['.site-header nav', 'column-gap', '23px'],
+        ['.site-header nav', 'column-gap', '11px'],
         ['.site-header', 'border-bottom-width', '3px'],
         ['.prose td', 'border-bottom-width', '3px'],
         ['body', 'width', '300px'],
@@ -1548,6 +1570,7 @@ ${'Snow trail '.repeat(100).trimEnd()}
       ]);
       if (page === home || page === second) {
         assert.equal(querySelector(document, 'aside'), undefined);
+        assert.ok(querySelector(menu, 'select'), `No header theme picker on ${pathname}`);
       } else {
         const social = querySelector(document, 'footer nav[aria-label="Social links"]');
         assert.ok(social);
