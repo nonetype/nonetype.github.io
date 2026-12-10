@@ -218,10 +218,14 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 
 사이트의 링크 색을 바꾸려면 `--accent`의 `light-dark()` 값을 수정하세요.
 첫 번째 색은 라이트 테마에, 두 번째 색은 다크 테마에 적용됩니다.
-개발 서버에서 글을 열고 페이지 하단의 **Theme**을 바꿔 두 배경에서 링크가 잘 보이는지 확인하세요.
+개발 서버에서 글을 열고 상단 검색 옆의 테마 아이콘을 누르세요. 모니터는 **System**,
+해는 **Light**, 초승달은 **Dark**를 나타냅니다. 메뉴에서 **Light**와 **Dark**를
+차례로 골라 두 배경에서 링크가 잘 보이는지 확인하세요.
 
-처음 방문하면 블로그는 기기의 테마를 따릅니다. About 또는 글 페이지 하단의 **Theme**에서
-**Light**나 **Dark**를 고르면 홈에도 같은 테마가 적용됩니다. 기기의 테마 변경을 다시 따르려면
+![검색 옆의 테마 아이콘과 현재 선택에 체크 표시가 있는 메뉴](docs/theme-picker.png)
+
+처음 방문하면 블로그는 기기의 테마를 따릅니다. 어느 페이지에서든 **Light**나 **Dark**를 고르면
+다른 페이지로 이동하거나 다시 방문해도 선택이 유지됩니다. 기기의 테마를 다시 따르려면
 **System**을 고르세요. 브라우저가 저장을 차단하면 수동 선택은 현재 페이지에만 적용됩니다.
 `light-dark()`를 지원하지 않는 브라우저에서는 선택한 테마에 맞는 브라우저 기본 색상을 사용합니다.
 
@@ -237,9 +241,9 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 색조를 반영합니다. 생략하면 중성색을 씁니다. 겉보기등급이 가장 작은 별이 먼저 빛나며,
 등급이 같으면 앞선 별을 고릅니다.
 
-`--font-size-body`는 본문 글자 크기를 정합니다. `--space-lg`를 바꾸면
-페이지 좌우 여백과 메뉴 간격이 함께 바뀝니다.
-작은 화면이나 터치 기기에서는 `--touch-target-size`로 메뉴 링크와 테마 선택기의 최소 높이를 정합니다.
+`--font-size-body`는 본문 글자 크기를, `--space-lg`는 페이지 좌우 여백을 정합니다.
+`--space-sm`으로 상단 메뉴 항목 사이의 간격을 조정하세요.
+`--touch-target-size`는 메뉴 링크와 테마 선택기의 최소 터치 영역을 정합니다.
 `--border-width`는 구분선과 표 테두리의 두께를, `--content-width`는 본문 최대 너비를 정합니다.
 본문의 줄 길이는 `--post-measure`로 제한합니다. 넓은 화면에서 목차의 너비는
 `--post-outline-width`로 조정하세요.
@@ -251,9 +255,9 @@ JSON-LD는 홈을 `WebSite`, 글을 `BlogPosting`, 나머지 페이지를 `WebPa
 
 -   [Layout.astro](src/layouts/Layout.astro)에서 모든 페이지의 본문 배치를 관리합니다.
     [PageMetadata.astro](src/components/PageMetadata.astro)가 대표 URL, 공유 카드와 JSON-LD를 출력합니다.
-    [Header.astro](src/components/Header.astro)에 사이트 이름과 About, 검색 링크가 있습니다.
+    [Header.astro](src/components/Header.astro)에 사이트 이름과 About, 검색 링크, 테마 선택기가 있습니다.
     [Footer.astro](src/components/Footer.astro)는 모든 페이지에 **Archive**와 **RSS** 링크를 표시합니다.
-    홈과 그 다음 글 목록 페이지에는 이 두 링크만 표시합니다. 다른 페이지에는 테마 선택기와
+    홈과 그 다음 글 목록 페이지에는 이 두 링크만 표시합니다. 다른 페이지에는
     `socialLinks`에 설정한 링크도 표시합니다.
 -   글 목록을 표시하려면 [PostList.astro](src/components/PostList.astro)에 글 배열을 `posts`로 넘기세요.
     날짜와 제목만 표시하려면 아카이브처럼 `compact`를 함께 넘기세요.
