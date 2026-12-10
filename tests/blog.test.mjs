@@ -889,7 +889,9 @@ ${'Snow trail '.repeat(100).trimEnd()}
       await picker(about).getByRole('option', { name: 'Light', selected: true }).waitFor({ state: 'attached' });
       await about.getByRole('banner').getByRole('link', { name: 'Search' }).press('Tab');
       assert.ok(await picker(about).evaluate((el) => el.matches(':focus-visible')));
+      await about.keyboard.press('Space');
       await about.keyboard.press('End');
+      await about.keyboard.press('Enter');
       assert.equal(await picker(about).inputValue(), 'dark');
       await waitForHomePalette(dark);
       await home.emulateMedia({ colorScheme: 'light' });
@@ -1020,19 +1022,24 @@ ${'Snow trail '.repeat(100).trimEnd()}
         'the theme picker should stay on screen with enlarged text');
     });
 
-    await t.test('keeps the theme picker width stable with default and wider letter spacing', async (t) => {
+    await t.test('shows a distinct icon for each mode without resizing the header control', async (t) => {
       const view = await browser.newPage();
       t.after(() => view.close());
       await view.goto(new URL('about/', origin).href);
-      const picker = view.getByRole('combobox', { name: 'Theme', exact: true });
+      const header = view.getByRole('banner');
+      const search = await header.getByRole('link', { name: 'Search' }).boundingBox();
+      const picker = header.getByRole('combobox', { name: 'Theme', exact: true });
+      await view.addStyleTag({ content: ':root { color-scheme: light !important; }' });
       for (const spacing of ['normal', '0.12em']) {
         await view.addStyleTag({ content: `select { letter-spacing: ${spacing}; }` });
-        const widths = new Set();
+        const faces = new Set();
         for (const label of ['System', 'Light', 'Dark']) {
           await picker.selectOption({ label });
-          widths.add((await picker.boundingBox()).width);
+          const { width, height } = await picker.boundingBox();
+          assert.deepEqual([width, height], [search.width, search.height], `${label} at ${spacing} spacing`);
+          faces.add((await picker.screenshot()).toString('base64'));
         }
-        assert.equal(widths.size, 1, `picker widths at ${spacing} spacing: ${[...widths]}`);
+        assert.equal(faces.size, 3, 'the three icons must differ even in the same color palette');
       }
     });
 

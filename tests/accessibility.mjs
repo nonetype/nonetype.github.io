@@ -159,13 +159,24 @@ export async function testAccessibility(t, browser, origin, hangulSample) {
     assert.equal(await page.getByRole('main').getByRole('link', { name: 'browse the archive' }).getAttribute('href'), '/archive/');
   });
 
-  await t.test('links and control borders contrast with their backgrounds in both palettes', async (t) => {
+  await t.test('keyboard focus stays visible on the theme icon in forced colors', async (t) => {
+    const page = await browser.newPage({ viewport, forcedColors: 'active', reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await page.goto(origin);
+    const header = page.getByRole('banner');
+    const unfocused = await header.screenshot();
+    await header.getByRole('link', { name: 'Search' }).press('Tab');
+    assert.ok(await header.getByRole('combobox', { name: 'Theme' }).evaluate((el) => el.matches(':focus-visible')));
+    assert.notDeepEqual(await header.screenshot(), unfocused, 'tabbing to Theme should visibly mark the control');
+  });
+
+  await t.test('links, icons and control borders contrast with their backgrounds in both palettes', async (t) => {
     const page = await browser.newPage({ viewport });
     t.after(() => page.close());
     for (const [route, control, property, surface, minimum] of [
       ['', page.getByRole('main').getByRole('link', { name: 'Latest post', exact: true }), 'color', 'body', 4.5],
       ['posts/notes/recent/', page.getByRole('article').getByRole('link', { name: 'Markdown', exact: true }), 'color', 'body', 4.5],
-      ['about/', page.getByRole('combobox', { name: 'Theme', exact: true }), 'borderBottomColor', 'body', 3],
+      ['about/', page.getByRole('banner').locator('.theme-glyph'), 'stroke', 'body', 3],
       ['search/', page.getByRole('searchbox'), 'borderTopColor', 'body', 3],
       ['posts/winter-note/', page.getByRole('button', { name: 'Copy', exact: true }).first(), 'borderTopColor', 'figcaption', 3],
     ]) {
