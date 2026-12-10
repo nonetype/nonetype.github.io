@@ -100,15 +100,11 @@ export function createChart(): SVGSVGElement {
       const [near, far] = distances[i] <= distances[j] ? [i, j] : [j, i];
       const [x, y] = stars[near];
       const [endX, endY] = stars[far];
-      const dx = endX - x;
-      const dy = endY - y;
-      const length = Math.hypot(dx, dy);
       const delay = GROUP_ONSET_MS + 110 + Math.round(distances[near] * 2);
-      const duration = 580 + Math.round(length * 9);
-      // Grow along the line's local x axis without repainting a dashed stroke each frame.
-      const edge = svgNode('line', { class: 'constellation-edge', x2: length });
-      edge.style.translate = `${x}px ${y}px`;
-      edge.style.rotate = `${Math.atan2(dy, dx)}rad`;
+      const duration = 580 + Math.round(Math.hypot(endX - x, endY - y) * 9);
+      const edge = svgNode('line', {
+        class: 'constellation-edge', x1: x, y1: y, x2: endX, y2: endY, pathLength: 1,
+      });
       edge.style.animationDelay = `${delay}ms`;
       edge.style.animationDuration = `${duration}ms`;
       edges.append(edge);
