@@ -27,6 +27,11 @@ body {
 }
 .post-outline li + li { margin-block-start: var(--space-xs); }
 .post-outline li > a { display: block; padding-block: var(--space-xs); }
+.post-outline a[aria-current="location"] {
+  color: var(--ink);
+  background-color: var(--prose-tint);
+  font-weight: 600;
+}
 .post-outline a:focus-visible { outline-offset: var(--focus-offset-compact); }
 
 html:has(.with-rail) { container: reading-viewport / inline-size; }
