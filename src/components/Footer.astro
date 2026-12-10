@@ -1,11 +1,5 @@
 ---
 import { site } from '../site';
-
-const themeOptions = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
 ---
 
 <footer class="site-footer">
@@ -18,16 +12,4 @@ const themeOptions = [
       {site.socialLinks.map(({ label, href }) => <a href={href} rel="me">{label}</a>)}
     </nav>
   )}
-  <label class="theme-picker" hidden>
-    Theme
-    <span class="theme-select">
-      <select autocomplete="off">
-        <button type="button">
-          {themeOptions.map(({ label }) => <span class="theme-select-measure" aria-hidden="true">{label}</span>)}
-          <selectedcontent></selectedcontent>
-        </button>
-        {themeOptions.map(({ value, label }) => <option value={value}>{label}</option>)}
-      </select>
-    </span>
-  </label>
 </footer>

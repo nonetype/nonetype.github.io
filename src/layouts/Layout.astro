@@ -36,8 +36,7 @@ const { postIndex = false, ...metadata } = Astro.props;
 
         restoreTheme();
         document.addEventListener('DOMContentLoaded', () => {
-          const picker = document.querySelector('.theme-picker');
-          const select = picker?.querySelector('select');
+          const select = document.querySelector('select.theme-picker');
           const syncThemeFromStorage = () => {
             const theme = restoreTheme();
             if (select) select.value = theme;
@@ -56,7 +55,7 @@ const { postIndex = false, ...metadata } = Astro.props;
           window.addEventListener('storage', (event) => {
             if (event.key === key || event.key === null) syncThemeFromStorage();
           });
-          if (picker) picker.hidden = false;
+          if (select) select.hidden = false;
         });
       }
     </script>
