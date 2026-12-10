@@ -29,7 +29,12 @@ export function getRelatedPosts(
     .map(({ candidate }) => candidate);
 }
 
-export type PostLabelField = 'tags' | 'categories';
+export const POST_LABEL_GROUPS = [
+  { field: 'categories', title: 'Categories', singular: 'Category' },
+  { field: 'tags', title: 'Tags', singular: 'Tag' },
+] as const;
+
+export type PostLabelField = (typeof POST_LABEL_GROUPS)[number]['field'];
 
 /** Groups published posts by label, preserving publication order in each group. */
 export async function getPostsByLabel(field: PostLabelField) {
