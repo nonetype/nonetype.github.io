@@ -1,0 +1,70 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fafafa, #121212);
+  --ink: light-dark(#202020, #ededed);
+  --muted: light-dark(#595959, #b3b3b3);
+  --accent: light-dark(#424242, #d4d4d4);
+  --rule: light-dark(#d4d4d4, #424242);
+  --prose-tint: color-mix(in srgb, var(--rule) 32%, var(--paper));
+  --line-number-opacity: 0.65;
+
+  --body-font: system-ui, sans-serif;
+  --display-font: Charter, 'Iowan Old Style', Georgia, serif;
+  --mono-font: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --font-size-body: 1rem;
+  --font-size-reading: 1.0625rem;
+  --font-size-title: clamp(2.75rem, 6vw, 4rem);
+  --font-size-list-title: clamp(1.4rem, 2.5vw, 1.7rem);
+  --font-size-meta: 0.8125rem;
+  --font-size-code: 0.875rem;
+  --font-size-inline-code: 0.9em;
+  --font-size-permalink: 0.75em;
+  --line-height-body: 1.7;
+  --line-height-heading: 1.2;
+  --line-height-compact: 1.5;
+  --underline-offset: 0.2em;
+  --underline-width: 1px;
+  --underline-width-active: 2px;
+
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+  --space-row-inset: 0.4rem;
+  --space-cell-inline: 0.65rem;
+  --space-outline-indent: 1.5rem;
+  --space-list-indent: 1.75rem;
+  --space-text-gap: 0.25em;
+  --space-task-indent: -1.5em;
+  --space-code-gutter: 1.25ch;
+  --padding-code-button: 0.2rem 0.55rem;
+  --padding-inline-code: 0.1em 0.3em;
+
+  --border-width: 1px;
+  --border-width-strong: 2px;
+  --border-width-quote: 3px;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.35rem;
+  --focus-offset: 4px;
+  --focus-offset-compact: 2px;
+
+  --content-width: 48rem;
+  --post-measure: 68ch;
+  --post-outline-width: 12rem;
+  --permalink-min-width: 1.5rem;
+  --touch-target-size: 2.75rem;
+  --task-marker-size: 1em;
+}
+
+@supports not (color: light-dark(white, black)) {
+  :root {
+    --paper: Canvas;
+    --ink: CanvasText;
+    --muted: var(--ink);
+    --accent: var(--ink);
+    --rule: GrayText;
+  }
+}

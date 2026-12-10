@@ -778,6 +778,18 @@ ${'Snow trail '.repeat(100).trimEnd()}
       permissions: ['clipboard-read', 'clipboard-write'],
     });
 
+    await t.test('loads the home theme without chained stylesheet requests', async (t) => {
+      const view = await browser.newPage({ javaScriptEnabled: false });
+      t.after(() => view.close());
+      const sheets = [];
+      view.on('request', (request) => {
+        if (request.resourceType() === 'stylesheet') sheets.push(request.url());
+      });
+      await view.goto(origin);
+      const linked = await view.locator('link[rel~="stylesheet"]').evaluateAll((links) => links.map((link) => link.href));
+      assert.deepEqual(sheets.filter((url) => !linked.includes(url)), []);
+    });
+
     await t.test('opens home and related post titles without JavaScript', async (t) => {
       const context = await browser.newContext({ javaScriptEnabled: false });
       t.after(() => context.close());
